@@ -47,8 +47,9 @@ async function send(m){note='';try{const r=await chrome.runtime.sendMessage(m);i
 const start=config=>keep().then(()=>send({action:'tester:start',config:{...config,dry:true}}));
 $('min').onclick=()=>{T.min=!T.min;keep();size();};const size=()=>{$('body').hidden=T.min;$('min').textContent=T.min?'+':'–';};size();
 $('startTask').onclick=()=>start({action:$('action').value,mode:$('mode').value,target:$('target').value,comment:$('comment').value,commentMany:$('commentMany').checked,perUser:+$('perUser').value,scanLimit:+$('scanLimit').value,limit:+$('limit').value,maxAge:0,videos:false,delay:5,dailyCap:0,exclude:''});
-$('check').onclick=()=>{$('report').value=globalThis.AuroraDiagnose();};
-$('labels').onclick=()=>{const D=globalThis.AuroraDOM,out=new Set();for(const e of document.querySelectorAll('button,[role="button"],svg[aria-label],textarea,[role="heading"],h1,h2')){if(!D.visible(e))continue;const t=String(e.getAttribute('aria-label')||e.getAttribute('placeholder')||e.innerText||'').replace(/\s+/g,' ').trim();if(t&&t.length<80)out.add(e.tagName.toLowerCase()+': '+t);}$('report').value='PAGE '+location.pathname+'\nLANGUAGE '+document.documentElement.lang+'\n'+[...out].slice(0,120).join('\n');};
+const wrote=()=>{note='Done: the text is in the "Debug report" box at the bottom.';paint();};
+$('check').onclick=()=>{$('report').value=globalThis.AuroraDiagnose();wrote();};
+$('labels').onclick=()=>{const D=globalThis.AuroraDOM,out=new Set();for(const e of document.querySelectorAll('button,[role="button"],svg[aria-label],textarea,[role="heading"],h1,h2')){if(!D.visible(e))continue;const t=String(e.getAttribute('aria-label')||e.getAttribute('placeholder')||e.innerText||'').replace(/\s+/g,' ').trim();if(t&&t.length<80)out.add(e.tagName.toLowerCase()+': '+t);}$('report').value='PAGE '+location.pathname+'\nLANGUAGE '+document.documentElement.lang+'\n'+[...out].slice(0,120).join('\n');wrote();};
 for(const [id,a] of [['pause','pause'],['resume','resume'],['stop','stop'],['skip','skipTarget']])$(id).onclick=()=>send({action:'tester:'+a});
 $('showBtn').onclick=()=>set({panelHidden:false});
 const report=async()=>{$('report').value=await globalThis.AuroraReport.build(120);};$('refresh').onclick=report;

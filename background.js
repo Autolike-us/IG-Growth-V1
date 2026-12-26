@@ -35,7 +35,7 @@ async function notify(title,message,{resume=false}={}){
 }
 async function openStudio(){const url=chrome.runtime.getURL('dashboard.html');const [t]=await chrome.tabs.query({url});if(t){await chrome.tabs.update(t.id,{active:true});await chrome.windows.update(t.windowId,{focused:true});}else await chrome.tabs.create({url});}
 chrome.notifications.onClicked.addListener(async id=>{chrome.notifications.clear(id);await openStudio();});
-chrome.notifications.onButtonClicked.addListener(async(id,index)=>{chrome.notifications.clear(id);if(index===0){try{await resumeTask();}catch{await openStudio();}}else await openStudio();});
+chrome.notifications.onButtonClicked.addListener(async(id,index)=>{chrome.notifications.clear(id);if(index===0){try{await dlog('info','Resume pressed on the Chrome notification');await resumeTask();}catch{await openStudio();}}else await openStudio();});
 
 async function log(message,url){const {history=[]}=await chrome.storage.local.get('history');history.push({time:Date.now(),message,url});await chrome.storage.local.set({history:history.slice(-HISTORY_MAX)});}
 async function schedule(job){await chrome.alarms.create('step',{when:Date.now()+Math.max(1000,(job.nextAt||0)-Date.now())});}
@@ -105,7 +105,7 @@ async function tick(){
   await log(job.message,step.url);await dlog('info','→ '+job.message,/^Skipped/.test(job.message||'')?ctx(r):undefined);
   if(!job.queue.length||(job.done||0)>=job.config.limit){await finish(job);return;}
   job.nextAt=Date.now()+gap;await save(job);await schedule(job);
- }catch(e){const {job}=await chrome.storage.local.get('job');if(job?.status==='running'){job.status='paused';job.message=e.message;job.waitingCaptcha=/captcha/i.test(e.message);await save(job);await chrome.alarms.clear('step');await log(e.message);if(job.waitingCaptcha)await focusTab(job);await dlog('error','Paused: '+e.message,String(e.stack||'').split('\n').slice(0,4).join('\n'));await notify('Aurora paused — needs you',e.message+(NEEDS_HUMAN.test(e.message)?' Open Aurora to review.':' Press Resume to continue.'),{resume:!NEEDS_HUMAN.test(e.message)});}}
+ }catch(e){const {job}=await chrome.storage.local.get('job');if(/Instagram restricted this action/.test(e.message))await chrome.storage.local.set({igHold:{until:Date.now()+864e5,time:Date.now()}});if(job?.status==='running'){job.status='paused';job.message=e.message;job.waitingCaptcha=/captcha/i.test(e.message);await save(job);await chrome.alarms.clear('step');await log(e.message);if(job.waitingCaptcha)await focusTab(job);await dlog('error','Paused: '+e.message,String(e.stack||'').split('\n').slice(0,4).join('\n'));await notify('Aurora paused — needs you',e.message+(NEEDS_HUMAN.test(e.message)?' Open Aurora to review.':' Press Resume to continue.'),{resume:!NEEDS_HUMAN.test(e.message)});}}
  finally{busy=false;}
 }
 chrome.alarms.onAlarm.addListener(a=>{if(a.name==='step')tick();});
@@ -116,9 +116,11 @@ async function taskTab(url,own){
   if(tabs[0]){const t=await chrome.tabs.update(tabs[0].id,{url,active:true});await dlog('info','Using your open tab');return t||tabs[0];}}catch{}
  return chrome.tabs.create({url});
 }
+// After Instagram itself says the account is restricted, live tasks stay off for 24 hours (or until the person says they checked).
+async function checkHold(){const {igHold}=await chrome.storage.local.get('igHold');if(igHold?.until>Date.now())throw Error('Instagram restricted this account, so Aurora keeps live tasks off until '+new Date(igHold.until).toLocaleString()+'. Preview still works. If you checked Instagram and all is well, press “I checked Instagram” in the studio.');}
 async function resumeTask(){
  const {job}=await chrome.storage.local.get('job');if(!job)throw Error('Create a task first.');
- if(job.config?.dry===false){const lic=await AuroraLicense.check();if(!lic.allowed)throw Error(lic.message);}
+ if(job.config?.dry===false){await checkHold();const lic=await AuroraLicense.check();if(!lic.allowed)throw Error(lic.message);}
  if(job.inFlight)throw Error('Interrupted action: check Instagram manually, then stop this task and create a new task for remaining targets.');
  if(job.version!==2)throw Error('Stop the old-version task and create a new task.');if(job.status!=='paused')throw Error('Only paused tasks can resume.');
  try{await chrome.tabs.get(job.tabId);}catch{job.tabId=(await chrome.tabs.create({url:job.queue[0]?.url||base})).id;}
@@ -146,7 +148,7 @@ chrome.runtime.onMessage.addListener((m,s,respond)=>{
   if(m.action==='save'){await chrome.storage.local.set({config:m.config});return{ok:true};}
   if(m.action==='start'){
    if(TESTER&&m.config?.dry===false)throw Error(LIVE_OFF);
-   if(m.config?.dry===false){const lic=await AuroraLicense.check();if(!lic.allowed)throw Error(lic.message);}
+   if(m.config?.dry===false){await checkHold();const lic=await AuroraLicense.check();if(!lic.allowed)throw Error(lic.message);}
    if(busy)throw Error('A step is finishing. Try again shortly.');const old=(await chrome.storage.local.get('job')).job;if(['running','paused'].includes(old?.status))throw Error('Stop the current task first.');
    const config=AuroraEngine.config(m.config),queue=AuroraEngine.initial(config);if(!queue.length)throw Error('All targets are excluded.');
    await chrome.storage.local.set({config:m.config});const tab=await taskTab(queue[0].url,tester?s.tab.id:null);
@@ -156,7 +158,8 @@ chrome.runtime.onMessage.addListener((m,s,respond)=>{
   if(m.action==='captchaCleared'){const {job}=await chrome.storage.local.get('job');if(!job||job.status!=='paused'||!job.waitingCaptcha||s.tab?.id!==job.tabId)return{ok:false};await dlog('info','Captcha solved, continuing');return resumeTask();}
   if(panel&&m.action==='skipTarget'){const {job}=await chrome.storage.local.get('job');if(job?.tabId!==s.tab.id)throw Error('Open the task tab to control this session.');}
   if(m.action==='skipTarget')return skipTarget();
-  if(m.action==='resume')return resumeTask();
+  if(m.action==='resume'){await dlog('info','Resume pressed '+(s.tab&&s.url?.startsWith(base)?'on the Instagram page':'in the studio'));return resumeTask();}
+  if(m.action==='clearHold'){await chrome.storage.local.remove('igHold');await dlog('warn','You said you checked Instagram: live tasks are allowed again');return{ok:true,message:'Live tasks are allowed again. Go slowly.'};}
   const {job}=await chrome.storage.local.get('job');if(!job)throw Error('Create a task first.');
   if(m.action!=='pause'&&m.action!=='stop')throw Error('Unknown action.');
   job.status=m.action==='pause'?'paused':'stopped';if(m.action==='stop'&&!job.config.dry)await draftToPreview();job.message=job.status+'. A click already sent may finish.';await chrome.alarms.clear('step');

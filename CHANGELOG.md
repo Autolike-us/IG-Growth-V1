@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.6 — Works next to other Instagram extensions
+- Fixed: a downloader extension that adds hidden boxes to Instagram made Aurora miss the Follow button and the followers list. Hidden boxes are now ignored.
+- Fixed: the list of likers was reported as empty because Instagram swaps the window while it loads.
+- Posts with comments switched off no longer stop a task: Aurora finds the Like button another way, or skips the post.
+- Previews show the real caption instead of a date, a place or a Facebook notice, and which comment goes on which post.
+- The owner of a post is no longer counted as one of its commenters.
+- The daily limit is on by default (30; 0 = off). If Instagram restricts the account, live tasks stay off for 24 hours, or until you say you checked.
+- The debug report says where Resume was pressed.
+
 ## 1.2.5 — See which post it is
 - Previews name the post: whose it is, how its caption starts and its short code.
 - One more look right before the Like click: if the post already has your like, nothing is pressed.

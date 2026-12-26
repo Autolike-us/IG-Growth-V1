@@ -51,9 +51,10 @@
  }
  async function active(id){blocked();const {job}=await chrome.storage.local.get('job');if(job?.id!==id||job.status!=='running')throw Error('Task stopped or paused.');}
  async function until(fn,id,ms=12000){for(let t=0;t<ms;t+=300){await active(id);const x=fn();if(x)return x;await wait(300);}return null;}
- async function collect(root,read,limit,id,feed){
+ async function collect(from,read,limit,id,feed){
   const found=new Set();let stale=0;
   for(let i=0;i<(feed?40:20)&&found.size<limit&&stale<(feed?6:3);i++){
+   const root=typeof from==='function'?from():from;if(!root)break;
    await active(id);const before=found.size;read().forEach(x=>found.add(x));stale=found.size===before?stale+1:0;
    if(found.size>=limit)break;
    if(feed){const a=[...root.querySelectorAll('article')];const last=a[a.length-1];if(last)last.scrollIntoView({block:'end'});window.scrollBy(0,Math.max(700,innerHeight));await wait(1200);continue;}
@@ -84,7 +85,9 @@
   if(c.videos&&(root.querySelector('video')||location.pathname.includes('/reel/')))return {message:'Skipped: video filter.'};
   if(c.maxAge){const time=postDate(root);if(!time)throw Error('Cannot determine the post date with the age filter enabled.');if(Date.now()-Date.parse(time.dateTime)>c.maxAge*86400000)return {message:'Skipped: older than your age filter.'};}
   if(c.action==='like'){
-   const bar=await until(()=>D.bar(root),id);T('action bar',!!bar);if(!bar)throw Error('Cannot identify post action bar. Comment likes were not clicked.');
+   const bar=await until(()=>D.bar(root),id);T('action bar',!!bar);
+   if(!bar&&author&&root.querySelector('svg[aria-label="Share"],svg[aria-label="Save"]'))return {message:'Skipped: this post shows no Like button that Aurora can be sure of.'};
+   if(!bar)throw Error('Cannot identify post action bar. Comment likes were not clicked.');
    if(bar.querySelector('svg[aria-label="Unlike"]'))return {message:'Skipped: post already liked.'};
    const button=bar.querySelector('svg[aria-label="Like"]')?.closest('button,[role="button"]');if(!button)throw Error('Post Like button unavailable.');
    if(c.dry)return {preview:true,message:'Preview: would like '+(D.postInfo(root)||'this post')+'. No change made.',about:D.postInfo(root)};
@@ -99,7 +102,7 @@
    const findField=()=>[...(root).querySelectorAll('textarea'),...document.querySelectorAll('textarea')].filter(D.visible).find(e=>/comment/i.test(e.placeholder||e.getAttribute('aria-label')||''))||null;
    const field=await until(findField,id);T('comment box found',!!field);
    if(!field)return {message:'Skipped: comments are disabled or the comment field is unavailable.'};
-   if(c.dry)return {preview:true,message:`Preview comment: ${c.commentMany?'one of your '+c.commentList.length+' comments (a different one on each post)':'“'+c.comment+'”'} on ${D.postInfo(root)||'this post'}. Nothing posted.`,about:D.postInfo(root)};
+   if(c.dry){const say=c.commentMany?await AuroraComments.pick(c,'preview:'+S.pageKey(location.href)):c.comment;return {preview:true,message:`Preview: would comment “${say}” on ${D.postInfo(root)||'this post'}. Nothing posted.`,about:D.postInfo(root)+(c.commentMany?' ← “'+say+'”':'')};};
    if(!actor)throw Error('Cannot identify the signed-in account. Refresh Instagram.');
    const key=`${actor}:comment:${S.pageKey(location.href)}`;
    const {receipts={}}=await chrome.storage.local.get('receipts');if(receipts[key])return {message:'Skipped: Aurora already attempted a comment on this post. No duplicate sent.'};
@@ -125,7 +128,7 @@
  const outsideMain=e=>{const m=document.querySelector('main');return !m||!m.contains(e);};
  // The open post popup lives outside <main>: find it from its Comment icon.
  function postRoot(){
-  for(const svg of document.querySelectorAll('svg[aria-label="Comment"]')){
+  for(const svg of document.querySelectorAll('svg[aria-label="Comment"],svg[aria-label="Save"]')){
    if(!D.visible(svg)||!outsideMain(svg))continue;
    const hit=svg.closest('article')||svg.closest('[role="dialog"]');if(hit)return hit;
    let e=svg.parentElement;for(let n=0;e&&e!==document.body&&n<14;n++,e=e.parentElement)if(e.querySelector('header')&&D.bar(e))return e;
@@ -194,7 +197,7 @@
   }finally{try{await closePost(profileKey);}catch{}}
   if(!acted)return {message:`Skipped @${name}: ${lastSkip||'nothing eligible'}.`};
   const extra=skippedLiked?` (${skippedLiked} already liked skipped)`:'';
-  return c.dry?{preview:true,count:acted,message:`Preview: would ${c.action==='comment'?'comment on':'like'} ${acted} post${acted===1?'':'s'} on @${name}${extra}${about.length?': '+about.slice(0,10).join(', '):''}. ${c.action==='comment'?'Comment: '+(c.commentMany?'a different one of your '+c.commentList.length+' on each':'“'+c.comment+'”')+'. ':''}Nothing changed.`}:{performed:true,count:acted,message:`${verb[0].toUpperCase()+verb.slice(1)} ${acted} post${acted===1?'':'s'} on @${name}${extra}.`};
+  return c.dry?{preview:true,count:acted,message:`Preview: would ${c.action==='comment'?'comment on':'like'} ${acted} post${acted===1?'':'s'} on @${name}${extra}${about.length?': '+about.slice(0,10).join(', '):''}. ${c.action==='comment'?(c.commentMany?'':'Comment: “'+c.comment+'”. '):''}Nothing changed.`}:{performed:true,count:acted,message:`${verb[0].toUpperCase()+verb.slice(1)} ${acted} post${acted===1?'':'s'} on @${name}${extra}.`};
  }
  async function step(s,c,id){
   await active(id);
@@ -202,8 +205,8 @@
   // On the home feed D.scope() is just the first <article>; read the whole feed column instead.
   const root=s.kind==='posts'&&c.mode==='feed'?(document.querySelector('main')||document.body):D.scope();T('step',s.kind,c.action||'','container',root.tagName.toLowerCase()+(root.id?'#'+root.id:''));
   if(s.kind==='posts'){
-   const ads=new Set(),wanted=a=>{if(c.mode!=='feed')return true;const art=a.closest('article');if(!D.isAd(art))return true;const u=S.postURL(a.href);if(u)ads.add(u.split('/')[4]);return false;};
-   const read=()=>{const seen=new Set();return [...root.querySelectorAll('a[href]')].filter(wanted).map(a=>S.postURL(a.href)).filter(u=>{if(!u)return false;const k=u.split('/')[4];if(seen.has(k))return false;seen.add(k);return true;});};
+   const ads=new Set(),wanted=a=>{if(c.mode!=='feed')return true;const art=a.closest('article');if(!D.isAd(art))return true;return false;};
+   const read=()=>{if(c.mode==='feed')for(const art of root.querySelectorAll('article'))if(D.isAd(art))ads.add((D.author(art)||'')+art.innerText.replace(/\s+/g,' ').slice(0,60));const seen=new Set();return [...root.querySelectorAll('a[href]')].filter(wanted).map(a=>S.postURL(a.href)).filter(u=>{if(!u)return false;const k=u.split('/')[4];if(seen.has(k))return false;seen.add(k);return true;});};
    const empty=()=>{if(!s.username)return null;const t=document.body.innerText||'';return /This account is private|This Account is Private/i.test(t)?'the account is private':/No posts yet|No Posts Yet/i.test(t)?'it has no posts':/Sorry, this page isn.t available|The link you followed may be broken|Page Not Found/i.test(t)?'the profile is unavailable':null;};
    const ready=await until(()=>read().length||empty(),id,15000);
    if(!ready){if(/Something went wrong|page could not be loaded/i.test(document.body.innerText||''))throw Error('Instagram showed “Something went wrong” for this page (this comes from Instagram, not from Aurora). Open the same page by hand to see if it loads, or choose a profile, a place or your home feed instead.');throw Error('No posts appeared. Use a specific place feed or accessible hashtag/profile; check the task tab.');}
@@ -219,10 +222,11 @@
     return {users:await collect(root,()=>D.commenters(root),c.scanLimit,id),note:'Comment authors only; hidden comments are not accessible.'};
    }
    let dialog=D.listDialog(s.source);
-   if(!dialog){const button=await until(()=>s.source==='likers'?D.likerControl(root):S.listControl(root,s.source),id);if(!button)throw Error(`Could not find the ${s.source} control. Open that list on the task tab and resume.`);button.click();dialog=await until(()=>D.listDialog(s.source),id);}
+   if(!dialog){const button=await until(()=>s.source==='likers'?D.likerControl(root):S.listControl(root,s.source),id);if(!button)throw Error(`Could not find the ${s.source} control. Open that list on the task tab and resume.`);button.click();dialog=await until(()=>D.listDialog(s.source,true),id);}
    if(!dialog)throw Error(`The ${s.source} dialog did not open. Open it manually and resume.`);
-   if(!await until(()=>D.names(dialog).length,id))throw Error('The list is empty or Instagram did not expose accounts.');
-   return {users:await collect(dialog,()=>D.names(dialog),c.scanLimit,id),note:'Collected available accounts within your scan limit.'};
+   const list=()=>D.listDialog(s.source,true)||dialog;T('list',document.querySelectorAll('[role="dialog"]').length+' windows',D.listNames(list()).length+' accounts',D.controls(list()).length+' buttons');
+   if(!await until(()=>D.listNames(list()).length,id))throw Error('The list is empty or Instagram did not expose accounts.');
+   return {users:await collect(list,()=>D.listNames(list()),c.scanLimit,id),note:'Collected available accounts within your scan limit.'};
   }
   if(s.kind==='author'){const author=await until(()=>D.author(root),id);if(!author)throw Error('Cannot identify this post author.');return {users:[author]};}
   const actor=D.actor();T('signed in',!!actor);
@@ -266,6 +270,7 @@
    ['Follow/Following button',kind==='profile'?mark(['Follow','Follow back','Following','Requested','Edit profile'].some(l=>D.button(root,l))):'n/a'],
    ['Post links on page',String([...root.querySelectorAll('a[href]')].filter(a=>S.postURL(a.href)).length)],
    ['Comment rows',String(D.commentRows(root).length)],
+   ['Hidden article boxes (from other extensions)',String([...document.querySelectorAll('article')].filter(a=>!D.real(a)&&!a.closest('main')).length)],
    ['Followers/following popup',mark(!!D.listDialog('followers')||!!D.listDialog('following'))],
    ['Warning visible',(()=>{if(location.pathname.includes('/accounts/login'))return 'login page';const c=detectChallenge();return c?'YES: '+c.kind+' ('+c.where+')':'no';})()]
   ];
