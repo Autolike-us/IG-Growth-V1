@@ -87,16 +87,19 @@
    const bar=await until(()=>D.bar(root),id);T('action bar',!!bar);if(!bar)throw Error('Cannot identify post action bar. Comment likes were not clicked.');
    if(bar.querySelector('svg[aria-label="Unlike"]'))return {message:'Skipped: post already liked.'};
    const button=bar.querySelector('svg[aria-label="Like"]')?.closest('button,[role="button"]');if(!button)throw Error('Post Like button unavailable.');
-   if(c.dry)return {preview:true,message:'Preview: eligible post like. No change made.'};
+   if(c.dry)return {preview:true,message:'Preview: would like '+(D.postInfo(root)||'this post')+'. No change made.',about:D.postInfo(root)};
    if(!actor)throw Error('Cannot identify the signed-in account. Refresh Instagram.');
-   return perform(`${actor}:like:${S.pageKey(location.href)}:${id}`,id,()=>button.click(),()=>D.bar(root.isConnected?root:(postRoot()||root))?.querySelector('svg[aria-label="Unlike"]'),'Liked post.');
+   return perform(`${actor}:like:${S.pageKey(location.href)}:${id}`,id,()=>{
+    // Last look before the click: on a post you already like, this same button takes the like away.
+    const now=D.bar(root.isConnected?root:(postRoot()||root)),live=now?.querySelector('svg[aria-label="Like"]')?.closest('button,[role="button"]');if(!now||now.querySelector('svg[aria-label="Unlike"]')||!live)throw Object.assign(Error('Skipped: the post changed right before the click (it may already be liked). No click was sent.'),{noClick:true});
+    live.click();},()=>D.bar(root.isConnected?root:(postRoot()||root))?.querySelector('svg[aria-label="Unlike"]'),'Liked post.').catch(e=>{if(e.noClick)return {message:e.message};throw e;});
   }
   if(c.action==='comment'){
    // Instagram can replace the comment box while typing, so always look it up fresh instead of holding on to one element.
    const findField=()=>[...(root).querySelectorAll('textarea'),...document.querySelectorAll('textarea')].filter(D.visible).find(e=>/comment/i.test(e.placeholder||e.getAttribute('aria-label')||''))||null;
    const field=await until(findField,id);T('comment box found',!!field);
    if(!field)return {message:'Skipped: comments are disabled or the comment field is unavailable.'};
-   if(c.dry)return {preview:true,message:`Preview comment: ${c.commentMany?'one of your '+c.commentList.length+' comments (a different one on each post)':c.comment}. Nothing posted.`};
+   if(c.dry)return {preview:true,message:`Preview comment: ${c.commentMany?'one of your '+c.commentList.length+' comments (a different one on each post)':'“'+c.comment+'”'} on ${D.postInfo(root)||'this post'}. Nothing posted.`,about:D.postInfo(root)};
    if(!actor)throw Error('Cannot identify the signed-in account. Refresh Instagram.');
    const key=`${actor}:comment:${S.pageKey(location.href)}`;
    const {receipts={}}=await chrome.storage.local.get('receipts');if(receipts[key])return {message:'Skipped: Aurora already attempted a comment on this post. No duplicate sent.'};
@@ -155,7 +158,7 @@
   T('walk','@'+name,'tiles',gridTiles().length,'max',max);await progress(id,0,'@'+name+': opening the first post…');
   tile.scrollIntoView({block:'center',behavior:'instant'});await think(700,1500);await active(id);tile.click();
   if(!await until(()=>S.postURL(location.href)&&postRoot(),id,15000))throw Error('The first post did not open. Check the task tab and resume.');
-  let acted=0,lastSkip='',skippedLiked=0;const visited=new Set();
+  let acted=0,lastSkip='',skippedLiked=0;const about=[];const visited=new Set();
   try{
    for(let i=0;i<c.perUser*4+6&&acted<max;i++){
     await active(id);
@@ -164,7 +167,7 @@
     const root=postRoot();if(!root)throw Error('Lost the open post. Check the task tab and resume.');
     T('walk post',key);await progress(id,acted,'@'+name+': post '+(visited.size)+' — '+(c.dry?'checking':c.action==='comment'?'commenting':'liking')+'…',0,visited.size,max);
     const r=await postAction(c,id,root,actor);
-    if(r.performed||r.preview)acted++;else{lastSkip=String(r.message||'').replace(/^Skipped:\s*/,'');if(/already liked/i.test(lastSkip))skippedLiked++;}
+    if(r.performed||r.preview){acted++;if(r.about)about.push(r.about.replace(/^@\S+’s post /,''));}else{lastSkip=String(r.message||'').replace(/^Skipped:\s*/,'');if(/already liked/i.test(lastSkip))skippedLiked++;}
     await progress(id,acted,'@'+name+': post '+visited.size+' '+(r.performed?'done ✓':r.preview?'checked':'skipped ('+lastSkip+')')+' · '+acted+'/'+max+' on this profile'+'',0,visited.size,max);
     if(acted>=max)break;
     // pace only after a real action; skipped posts move on quickly
@@ -191,7 +194,7 @@
   }finally{try{await closePost(profileKey);}catch{}}
   if(!acted)return {message:`Skipped @${name}: ${lastSkip||'nothing eligible'}.`};
   const extra=skippedLiked?` (${skippedLiked} already liked skipped)`:'';
-  return c.dry?{preview:true,count:acted,message:`Preview: would ${c.action==='comment'?'comment on':'like'} ${acted} post${acted===1?'':'s'} on @${name}${extra}. Nothing changed.`}:{performed:true,count:acted,message:`${verb[0].toUpperCase()+verb.slice(1)} ${acted} post${acted===1?'':'s'} on @${name}${extra}.`};
+  return c.dry?{preview:true,count:acted,message:`Preview: would ${c.action==='comment'?'comment on':'like'} ${acted} post${acted===1?'':'s'} on @${name}${extra}${about.length?': '+about.slice(0,10).join(', '):''}. ${c.action==='comment'?'Comment: '+(c.commentMany?'a different one of your '+c.commentList.length+' on each':'“'+c.comment+'”')+'. ':''}Nothing changed.`}:{performed:true,count:acted,message:`${verb[0].toUpperCase()+verb.slice(1)} ${acted} post${acted===1?'':'s'} on @${name}${extra}.`};
  }
  async function step(s,c,id){
   await active(id);
@@ -199,7 +202,8 @@
   // On the home feed D.scope() is just the first <article>; read the whole feed column instead.
   const root=s.kind==='posts'&&c.mode==='feed'?(document.querySelector('main')||document.body):D.scope();T('step',s.kind,c.action||'','container',root.tagName.toLowerCase()+(root.id?'#'+root.id:''));
   if(s.kind==='posts'){
-   const read=()=>{const seen=new Set();return [...root.querySelectorAll('a[href]')].map(a=>S.postURL(a.href)).filter(u=>{if(!u)return false;const k=u.split('/')[4];if(seen.has(k))return false;seen.add(k);return true;});};
+   const ads=new Set(),wanted=a=>{if(c.mode!=='feed')return true;const art=a.closest('article');if(!D.isAd(art))return true;const u=S.postURL(a.href);if(u)ads.add(u.split('/')[4]);return false;};
+   const read=()=>{const seen=new Set();return [...root.querySelectorAll('a[href]')].filter(wanted).map(a=>S.postURL(a.href)).filter(u=>{if(!u)return false;const k=u.split('/')[4];if(seen.has(k))return false;seen.add(k);return true;});};
    const empty=()=>{if(!s.username)return null;const t=document.body.innerText||'';return /This account is private|This Account is Private/i.test(t)?'the account is private':/No posts yet|No Posts Yet/i.test(t)?'it has no posts':/Sorry, this page isn.t available|The link you followed may be broken|Page Not Found/i.test(t)?'the profile is unavailable':null;};
    const ready=await until(()=>read().length||empty(),id,15000);
    if(!ready){if(/Something went wrong|page could not be loaded/i.test(document.body.innerText||''))throw Error('Instagram showed “Something went wrong” for this page (this comes from Instagram, not from Aurora). Open the same page by hand to see if it loads, or choose a profile, a place or your home feed instead.');throw Error('No posts appeared. Use a specific place feed or accessible hashtag/profile; check the task tab.');}
@@ -207,7 +211,7 @@
    if(!read().length)return {posts:[],note:`Skipped @${s.username}: ${ready}.`};
    T('post links',read().length);
    const posts=await collect(root,read,['hashtag','location','feed'].includes(c.mode)?(c.mode==='feed'?Math.max(c.scanLimit,c.limit*2):c.scanLimit):c.perUser,id,c.mode==='feed');
-   return {posts,note:'Collected available posts within your scan limit.'};
+   return {posts,note:'Collected available posts within your scan limit.'+(ads.size?` Left out ${ads.size} ad${ads.size===1?'':'s'}.`:'')};
   }
   if(s.kind==='users'){
    if(s.source==='commenters'){

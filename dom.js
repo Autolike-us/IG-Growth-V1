@@ -13,6 +13,15 @@ globalThis.AuroraDOM={
  },
  names(root){return !root?[]:[...new Set([...root.querySelectorAll('a[href]')].filter(this.visible).map(a=>AuroraSelectors.profileName(a.href)).filter(Boolean).map(x=>x.toLowerCase()))];},
  author(root){return !root?undefined:[...root.querySelectorAll('a[href]')].filter(this.visible).map(a=>({name:AuroraSelectors.profileName(a.href),text:a.textContent?.trim()})).find(x=>x.name&&x.text&&(x.text===x.name||x.text.startsWith(x.name)))?.name?.toLowerCase();},
+ // "@nasa’s post “Today we…” (ABC123)": lets a person check which post a preview is about.
+ postInfo(root){
+  if(!root)return'';const tidy=t=>String(t||'').replace(/\s+/g,' ').trim(),who=this.author(root)||'',rows=this.commentRows(root);
+  const said=[...root.querySelectorAll('h1'),...root.querySelectorAll('span[dir="auto"],div[dir="auto"]')].filter(e=>this.visible(e)&&!e.closest('button,[role="button"],a,header,time')&&!rows.some(r=>r.contains(e))).map(e=>tidy(e.innerText)).find(t=>t.length>3&&t.toLowerCase()!==who&&!/^([\d.,]+ ?[kmb]?( likes?| views?| comments?)?|follow(ing)?|original audio|sponsored|ad|verified|edited|\d+ ?[smhdw])$/i.test(t))||'';
+  const id=String(AuroraSelectors.pageKey(location.href)||'').replace(/^post:/,'');
+  return(who?'@'+who+'’s post':'post')+(said?' “'+said.slice(0,70)+(said.length>70?'…':'')+'”':'')+(AuroraSelectors.postURL(location.href)?' ('+id+')':'');
+ },
+ // "Sponsored" (or "Ad") in the header of a home feed post.
+ isAd(article){return !!article&&[...article.querySelectorAll('span,a,div')].some(e=>!e.childElementCount&&this.visible(e)&&/^(sponsored|ad|publicidad|patrocinado)$/i.test((e.textContent||'').trim())&&!e.closest('h1,ul')&&e.getBoundingClientRect().top-article.getBoundingClientRect().top<130);},
  commentRows(root){
   const rows=[];if(!root)return rows;
   for(const a of root.querySelectorAll('a[href*="/c/"]')){

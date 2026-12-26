@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.5 — See which post it is
+- Previews name the post: whose it is, how its caption starts and its short code.
+- One more look right before the Like click: if the post already has your like, nothing is pressed.
+- Ads are left out of the home feed, and the result says how many.
+
 ## 1.2.4 — Move or hide the Aurora button
 - **Move it**: drag the floating Aurora button to any corner of the page. Aurora remembers the spot, and the panel opens up or down so it never goes off screen. Double-click the button to put it back.
 - **Hide it**: a small × next to the button hides it. Turn it back on with the checkbox "Show the Aurora button on pages" in the toolbar popup. If a task pauses and needs you, the button still appears so you do not miss it.

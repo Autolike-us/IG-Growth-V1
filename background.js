@@ -1,6 +1,9 @@
 importScripts('selectors.js','engine.js','license-config.js','license.js');
 const base='https://www.instagram.com/';
 let busy=false;
+// The tester build (npm run package:tester) carries tester/tester.js and can never run a live task.
+const TESTER=(()=>{try{return (chrome.runtime.getManifest().content_scripts||[]).some(c=>(c.js||[]).includes('tester/tester.js'));}catch{return false;}})();
+const LIVE_OFF='This is the TEST build: preview only. Live tasks are switched off.';
 // Errors raised before any click is sent; safe to retry while Instagram finishes rendering.
 const RETRYABLE=/did not render this page|Something went wrong|No posts appeared|Cannot identify this post author|Could not find the|dialog did not open|Cannot identify post action bar|Post Like button unavailable|Follow control unavailable/;
 // Pauses that need a person (not a one-click Resume).
@@ -68,6 +71,7 @@ async function tick(){
  try{
   const {job}=await chrome.storage.local.get('job');if(job?.status!=='running')return;
   if(!job.queue.length||(job.done||0)>=job.config.limit){await finish(job);return;}
+  if(TESTER&&job.config.dry===false)throw Error(LIVE_OFF);
   if(job.config.dry===false){const lic=await AuroraLicense.check();if(!lic.allowed)throw Error('License: '+lic.message);}
   if(job.inFlight)throw Error('The last action was interrupted and its outcome is unknown. Check Instagram manually, stop this task, and create a new task for remaining targets.');
   if(Date.now()<(job.nextAt||0)){await schedule(job);return;}
@@ -106,7 +110,8 @@ async function tick(){
 }
 chrome.alarms.onAlarm.addListener(a=>{if(a.name==='step')tick();});
 // Reuses the site tab you already have open (most recently used first) so no extra tab appears; opens a new one only when there is none.
-async function taskTab(url){
+async function taskTab(url,own){
+ if(own!=null)return chrome.tabs.update(own,{url,active:true});
  try{const tabs=(await chrome.tabs.query({url:base+'*'})).filter(t=>t.id!=null).sort((a,b)=>(b.active?1:0)-(a.active?1:0)||(b.lastAccessed||0)-(a.lastAccessed||0));
   if(tabs[0]){const t=await chrome.tabs.update(tabs[0].id,{url,active:true});await dlog('info','Using your open tab');return t||tabs[0];}}catch{}
  return chrome.tabs.create({url});
@@ -133,17 +138,19 @@ async function skipTarget(){
 chrome.runtime.onMessage.addListener((m,s,respond)=>{
  const ownPage=[chrome.runtime.getURL('dashboard.html'),chrome.runtime.getURL('popup.html')].includes(s.url?.split(/[?#]/)[0]);
  const panel=s.tab&&s.url?.startsWith(base)&&['openStudio','previewProfile','pause','resume','stop','captchaCleared','skipTarget'].includes(m.action);
- if(s.id!==chrome.runtime.id||(!ownPage&&!panel)){respond({ok:false,error:'Dashboard commands only.'});return;}
+ const tester=TESTER&&s.id===chrome.runtime.id&&!!s.tab&&!!s.url?.startsWith(base)&&/^tester:(start|pause|resume|stop|skipTarget)$/.test(m.action);if(tester)m={...m,action:m.action.slice(7)};
+ if(s.id!==chrome.runtime.id||(!ownPage&&!panel&&!tester)){respond({ok:false,error:'Dashboard commands only.'});return;}
  (async()=>{
   if(m.action==='openStudio'){await chrome.tabs.create({url:chrome.runtime.getURL('dashboard.html')});return{ok:true};}
   if(m.action==='previewProfile')m={action:'start',config:{action:'like',mode:'users',target:m.target,perUser:3,limit:3,scanLimit:3,delay:20,maxAge:0,dailyCap:0,exclude:'',dry:true,videos:false}};
   if(m.action==='save'){await chrome.storage.local.set({config:m.config});return{ok:true};}
   if(m.action==='start'){
+   if(TESTER&&m.config?.dry===false)throw Error(LIVE_OFF);
    if(m.config?.dry===false){const lic=await AuroraLicense.check();if(!lic.allowed)throw Error(lic.message);}
    if(busy)throw Error('A step is finishing. Try again shortly.');const old=(await chrome.storage.local.get('job')).job;if(['running','paused'].includes(old?.status))throw Error('Stop the current task first.');
    const config=AuroraEngine.config(m.config),queue=AuroraEngine.initial(config);if(!queue.length)throw Error('All targets are excluded.');
-   await chrome.storage.local.set({config:m.config});const tab=await taskTab(queue[0].url);
-   const job={version:2,id:crypto.randomUUID(),config,queue,total:queue.length,finished:[],tabId:tab.id,status:'running',counts:{like:0,follow:0,unfollow:0,comment:0},done:0,liked:0,previewed:0,skipped:0,seen:[],seenUsers:[],nextAt:Date.now()+2000,message:`${config.dry?'Preview':'Live'} ${config.action==='followlike'?'follow + like':config.action} task started. Waiting for Instagram.`};
+   await chrome.storage.local.set({config:m.config});const tab=await taskTab(queue[0].url,tester?s.tab.id:null);
+   const job={version:2,id:crypto.randomUUID(),config,queue,total:queue.length,finished:[],tabId:tab.id,status:'running',startedAt:Date.now(),counts:{like:0,follow:0,unfollow:0,comment:0},done:0,liked:0,previewed:0,skipped:0,seen:[],seenUsers:[],nextAt:Date.now()+2000,message:`${config.dry?'Preview':'Live'} ${config.action==='followlike'?'follow + like':config.action} task started. Waiting for Instagram.`};
    await save(job);await log(job.message);await dlog('info',job.message,{action:config.action,mode:config.mode,target:String(config.target||'').slice(0,200),limit:config.limit,perUser:config.perUser,scanLimit:config.scanLimit,delay:config.delay,dailyCap:config.dailyCap,preview:config.dry,steps:queue.length});await schedule(job);return{ok:true,message:job.message};
   }
   if(m.action==='captchaCleared'){const {job}=await chrome.storage.local.get('job');if(!job||job.status!=='paused'||!job.waitingCaptcha||s.tab?.id!==job.tabId)return{ok:false};await dlog('info','Captcha solved, continuing');return resumeTask();}

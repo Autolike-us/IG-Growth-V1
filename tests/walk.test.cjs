@@ -31,5 +31,9 @@ try{const ctx=await browser.newContext();let pg=await ctx.newPage();pg.setDefaul
  r=await run({},{room:2});check('the remaining daily cap is respected',r.performed&&r.count===2);
  r=await run({perUser:10});check('it stops at the last post when Next disappears',r.performed&&r.count===3&&/already liked/.test(r.message));
  r=await run({},{},true);check('without a Next arrow it goes back to the grid and opens the next posts',r.performed&&r.count===3&&await pg.evaluate(()=>clicks===3&&liked.AAA111&&liked.CCC333&&liked.DDD444&&!document.querySelector('[role=dialog]')));
+ {// the heart turns into "Unlike" between reading the post and clicking it
+  pg=await ctx.newPage();await pg.setContent(PAGE);await pg.evaluate(()=>{window.liked={};window.clicks=0;});await pg.addScriptTag({content:MOCK});await pg.addScriptTag({content:read('selectors.js')});await pg.addScriptTag({content:'{const location=window.__loc;'+read('dom.js')+'\n'+read('content.js')+'}'});
+  r=await pg.evaluate(()=>{const set=chrome.storage.local.set;chrome.storage.local.set=async d=>{await set(d);if(d.receipts)document.querySelector('#likebtn svg')?.setAttribute('aria-label','Unlike');};return new Promise(r=>listeners[0]({action:'step',step:{kind:'walk',url:'https://www.instagram.com/dabijou/',username:'dabijou'},config:{action:'like',dry:false,mode:'users',perUser:2,limit:2,delay:30,exclude:[],maxAge:0,videos:false,scanLimit:5},jobId:'test'},{id:'extension'},r));});
+  check('a heart that turns into Unlike at the last moment is never pressed',!r.error&&!r.performed&&await pg.evaluate(()=>clicks===0));}
  console.log('\n'+passed+' walk checks passed');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1);});
