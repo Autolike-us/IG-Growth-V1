@@ -202,7 +202,7 @@
   }finally{try{await closePost(profileKey);}catch{}}
   if(!acted)return {skipped:passed,message:`Skipped @${name}: ${lastSkip||'nothing eligible'}.`};
   const extra=skippedLiked?` (${skippedLiked} already liked skipped)`:'';
-  return c.dry?{preview:true,count:acted,skipped:passed,items,message:`Preview: would ${c.action==='comment'?'comment on':'like'} ${acted} post${acted===1?'':'s'} on @${name}${extra}${about.length?': '+about.slice(0,10).join(', '):''}. ${c.action==='comment'?(c.commentMany?'Comments are picked at random. ':'Comment: “'+c.comment+'”. '):''}Nothing changed.`}:{performed:true,count:acted,skipped:passed,message:`${verb[0].toUpperCase()+verb.slice(1)} ${acted} post${acted===1?'':'s'} on @${name}${extra}.`};
+  return c.dry?{preview:true,count:acted,skipped:passed,items,message:`Preview: would ${c.action==='comment'?'comment on':'like'} ${acted} post${acted===1?'':'s'} on @${name}${extra}${about.length?': '+about.join(', '):''}. ${c.action==='comment'?(c.commentMany?'Comments are picked at random. ':'Comment: “'+c.comment+'”. '):''}Nothing changed.`}:{performed:true,count:acted,skipped:passed,message:`${verb[0].toUpperCase()+verb.slice(1)} ${acted} post${acted===1?'':'s'} on @${name}${extra}.`};
  }
  async function step(s,c,id){
   await active(id);

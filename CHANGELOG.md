@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.2 — Final
+- A preview names every post, not only the first 10.
+
 ## 1.3.1 — Only the post's own heart
 - If Instagram gives the heart of a liked post a name that Aurora does not know, the post is skipped. Before, a comment's heart could be taken for it.
 - The skipped number now also counts posts passed over inside a profile, such as the ones you already like.
