@@ -170,7 +170,7 @@
     const root=postRoot();if(!root)throw Error('Lost the open post. Check the task tab and resume.');
     T('walk post',key);await progress(id,acted,'@'+name+': post '+(visited.size)+' — '+(c.dry?'checking':c.action==='comment'?'commenting':'liking')+'…',0,visited.size,max);
     const r=await postAction(c,id,root,actor);
-    if(r.performed||r.preview){acted++;if(r.about)about.push(r.about.replace(/^@\S+’s post /,''));}else{lastSkip=String(r.message||'').replace(/^Skipped:\s*/,'');if(/already liked/i.test(lastSkip))skippedLiked++;}
+    if(r.performed||r.preview){acted++;if(r.about)about.push(r.about.replace(/^@\S+’s post,? /,''));}else{lastSkip=String(r.message||'').replace(/^Skipped:\s*/,'');if(/already liked/i.test(lastSkip))skippedLiked++;}
     await progress(id,acted,'@'+name+': post '+visited.size+' '+(r.performed?'done ✓':r.preview?'checked':'skipped ('+lastSkip+')')+' · '+acted+'/'+max+' on this profile'+'',0,visited.size,max);
     if(acted>=max)break;
     // pace only after a real action; skipped posts move on quickly
@@ -197,7 +197,7 @@
   }finally{try{await closePost(profileKey);}catch{}}
   if(!acted)return {message:`Skipped @${name}: ${lastSkip||'nothing eligible'}.`};
   const extra=skippedLiked?` (${skippedLiked} already liked skipped)`:'';
-  return c.dry?{preview:true,count:acted,message:`Preview: would ${c.action==='comment'?'comment on':'like'} ${acted} post${acted===1?'':'s'} on @${name}${extra}${about.length?': '+about.slice(0,10).join(', '):''}. ${c.action==='comment'?(c.commentMany?'':'Comment: “'+c.comment+'”. '):''}Nothing changed.`}:{performed:true,count:acted,message:`${verb[0].toUpperCase()+verb.slice(1)} ${acted} post${acted===1?'':'s'} on @${name}${extra}.`};
+  return c.dry?{preview:true,count:acted,message:`Preview: would ${c.action==='comment'?'comment on':'like'} ${acted} post${acted===1?'':'s'} on @${name}${extra}${about.length?': '+about.slice(0,10).join(', '):''}. ${c.action==='comment'?(c.commentMany?'Comments are picked at random, and a live run picks again. ':'Comment: “'+c.comment+'”. '):''}Nothing changed.`}:{performed:true,count:acted,message:`${verb[0].toUpperCase()+verb.slice(1)} ${acted} post${acted===1?'':'s'} on @${name}${extra}.`};
  }
  async function step(s,c,id){
   await active(id);

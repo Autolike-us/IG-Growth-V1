@@ -1,4 +1,4 @@
-You are testing my Chrome extension, Aurora Instagram Studio 1.2.6 TEST, on my real Instagram account. This build is preview only.
+You are testing my Chrome extension, Aurora Instagram Studio 1.2.7 TEST, on my real Instagram account. This build is preview only.
 
 RULES
 - Never like, follow, unfollow, comment, message, save or share, and never press Instagram's own buttons for these.
@@ -18,7 +18,7 @@ Leave "Look at up to this many posts / accounts" at 10 unless a check says other
 Keep my Instagram downloader extension ON: Aurora must work next to it.
 
 CHECKS (only these 9, this is the last retest)
-1. Panel: does it show version 1.2.6? If not, stop and tell me.
+1. Panel: does it show version 1.2.7? If not, stop and tell me.
 2. Captions: Action "Like posts", From "Profiles / custom user list", Target nasa, Posts per profile 3, limit 3. Start. Expect 3 previewed, with the start of the real caption for each one (not a date, a place or a Facebook notice). Compare them with the posts.
 3. Different comments: Action "Comment on posts", Target nasa, tick "Different comment on each post", two lines: "Amazing picture" and "Thank you for sharing", Posts per profile 2, limit 2. Start. Expect to see which comment goes on which post, and nothing typed on Instagram. Untick it afterwards.
 4. Follow: Action "Follow accounts", Target: nasa and tortacoin, one per line, limit 2. Start. Expect nasa previewed and tortacoin skipped (already following).

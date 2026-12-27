@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.7 — The right owner and the real caption
+- Fixed: on a photo with tagged people, Aurora could take a tagged person for the owner of the post. This also decides which posts your exclusion list skips.
+- Fixed: previews show the caption in both ways Instagram shows a post, and say "no caption found" when there is none.
+- "Different comment on each post" says that comments are picked at random.
+
 ## 1.2.6 — Works next to other Instagram extensions
 - Fixed: a downloader extension that adds hidden boxes to Instagram made Aurora miss the Follow button and the followers list. Hidden boxes are now ignored.
 - Fixed: the list of likers was reported as empty because Instagram swaps the window while it loads.

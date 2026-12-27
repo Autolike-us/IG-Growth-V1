@@ -20,17 +20,45 @@ globalThis.AuroraDOM={
   return null;
  },
  names(root){return !root?[]:[...new Set([...root.querySelectorAll('a[href]')].filter(this.visible).map(a=>AuroraSelectors.profileName(a.href)).filter(Boolean).map(x=>x.toLowerCase()))];},
- author(root){return !root?undefined:[...root.querySelectorAll('a[href]')].filter(this.visible).map(a=>({name:AuroraSelectors.profileName(a.href),text:a.textContent?.trim()})).find(x=>x.name&&x.text&&(x.text===x.name||x.text.startsWith(x.name)))?.name?.toLowerCase();},
+ // Who owns the post. The first profile link can be somebody tagged in the photo, so stronger signs come first.
+ author(root){
+  if(!root)return undefined;const S=AuroraSelectors,tidy=t=>String(t||'').replace(/\s+/g,' ').trim(),ok=n=>n&&/^[\w.]{1,30}$/.test(n)?n.toLowerCase():undefined;
+  const code=(S.postURL(location.href)||'').split('/')[4]||'';
+  // 1. A link to this very post that carries the name: /name/p/CODE/
+  for(const a of root.querySelectorAll('a[href]')){const m=(a.getAttribute('href')||'').match(/^(?:https:\/\/www\.instagram\.com)?\/([\w.]+)\/(?:p|reel)\/([\w-]+)\/?(?:[?#].*)?$/);if(m&&(code?m[2]===code:a.querySelector('time'))&&this.visible(a))return ok(m[1]);}
+  // 2. "Share post by name", then "More posts from name" under a post on its own page.
+  for(const e of root.querySelectorAll('[aria-label]')){const m=(e.getAttribute('aria-label')||'').match(/^Share (?:post|reel) by @?([\w.]+)$/i);if(m&&this.visible(e))return ok(m[1]);}
+  if(code&&!root.closest('[role="dialog"]'))for(const e of document.querySelectorAll('main span,main div,main h2')){if(e.childElementCount>2)continue;const m=tidy(e.textContent).match(/^More posts from @?([\w.]+)$/i);if(m&&this.visible(e))return ok(m[1]);}
+  // 3. The first name that comes with its own profile picture, then the first name at all.
+  const links=[...root.querySelectorAll('a[href]')].filter(this.visible).map(a=>({name:S.profileName(a.href),text:a.textContent?.trim()})).filter(x=>x.name&&x.text&&(x.text===x.name||x.text.startsWith(x.name)));
+  const pics=[...root.querySelectorAll('img[alt]')].filter(this.visible).map(x=>x.alt.match(/^([\w.]{1,30})['’]s profile picture$/i)?.[1]?.toLowerCase()).filter(Boolean);
+  return (pics.length&&links.some(x=>x.name.toLowerCase()===pics[0])?pics[0]:links[0]?.name)?.toLowerCase();
+ },
  // "@nasa’s post “Today we…” (ABC123)": lets a person check which post a preview is about.
  postInfo(root){
   if(!root)return'';const tidy=t=>String(t||'').replace(/\s+/g,' ').trim(),who=this.author(root)||'',rows=this.commentRows(root);
   // Not the caption: dates, counters, the place, and Facebook's own notices.
   const NOT=/^([\d.,]+ ?[kmb]?( likes?| views?| comments?| replies)?|follow(ing)?|original audio|sponsored|ad|verified|edited( ·.*)?|see translation|liked by .*|\d+ ?[smhdw]|(\d+|an?) (second|minute|hour|day|week|month|year)s? ago|(january|february|march|april|may|june|july|august|september|october|november|december) \d{1,2}(, \d{4})?|this (reel|post) has [\d.,]+[kmb]? comments? from facebook\.?|.* and \d+ others?)$/i;
-  const places=[...root.querySelectorAll('a[href*="/explore/locations/"]')].map(a=>tidy(a.innerText)).filter(Boolean);
-  const texts=[...root.querySelectorAll('h1'),...root.querySelectorAll('span[dir="auto"],div[dir="auto"]')].filter(e=>this.visible(e)&&!e.closest('button,[role="button"],a,header,time')&&!e.querySelector('time,button,[role="button"],textarea,a[href*="/explore/locations/"]')&&!rows.some(r=>r.contains(e))).map(e=>tidy(e.innerText)).filter(t=>t.length>3&&t.toLowerCase()!==who&&!places.includes(t)&&!NOT.test(t));
-  const said=texts.find(t=>t.length>11)||texts[0]||'';
+  const names=new Set([who,...this.names(root)]),places=new Set([...root.querySelectorAll('a[href*="/explore/locations/"],a[href*="/audio/"]')].map(a=>tidy(a.textContent)).filter(Boolean));
+  const good=t=>t.length>1&&/[^\s\d•·.,]/.test(t)&&!names.has(t.toLowerCase())&&!places.has(t)&&!NOT.test(t)&&!/^more posts from /i.test(t);
+  // Lines of a piece of the page, without its buttons, dates, place and people's names.
+  const lines=e=>String(e.innerText||e.textContent||'').split('\n').map(tidy).filter(good);
+  const inRow=e=>rows.some(r=>r.contains(e));
+  let said='';
+  // A post window has one h1: the caption.
+  for(const h of [...root.querySelectorAll('h1'),...(root.closest('[role="dialog"]')?.querySelectorAll('h1')||[])])if(!said&&!h.closest('header')&&(said=tidy(h.innerText||h.textContent))&&!good(said))said='';
+  // On its own page the caption stands next to the owner's name: widen around each of those names until some text shows up, and stop before comments or the action bar come in.
+  if(!said&&who)for(const a of [...root.querySelectorAll('a[href]')].filter(a=>this.visible(a)&&AuroraSelectors.profileName(a.href)?.toLowerCase()===who&&tidy(a.textContent).toLowerCase().startsWith(who)&&!inRow(a))){
+   for(let e=a.parentElement,n=0;e&&root.contains(e)&&n<8&&!said;e=e.parentElement,n++){
+    if(e.querySelector('textarea,'+this.HEART)||this.controls(e).some(b=>/^(Reply|More options)$/.test(tidy(b.textContent)))||rows.some(r=>e.contains(r)))break;
+    if(e.matches('header')||e.closest('header'))continue;
+    const btn=new Set(this.controls(e).map(b=>tidy(b.innerText)).filter(Boolean));said=lines(e).map(t=>t.toLowerCase().startsWith(who+' ')?t.slice(who.length+1).trim():t).find(t=>good(t)&&!btn.has(t))||'';
+   }
+   if(said)break;
+  }
+  if(!said){const texts=[...root.querySelectorAll('span[dir="auto"],div[dir="auto"]')].filter(e=>this.visible(e)&&!e.closest('button,[role="button"],a,header,time')&&!e.querySelector('time,button,[role="button"],textarea,h1,h2,a[href*="/explore/locations/"]')&&!inRow(e)).map(e=>tidy(e.innerText)).filter(t=>t.length>3&&good(t));said=texts.find(t=>t.length>11)||'';}
   const id=String(AuroraSelectors.pageKey(location.href)||'').replace(/^post:/,'');
-  return(who?'@'+who+'’s post':'post')+(said?' “'+said.slice(0,70)+(said.length>70?'…':'')+'”':'')+(AuroraSelectors.postURL(location.href)?' ('+id+')':'');
+  return(who?'@'+who+'’s post':'post')+(said?' “'+said.slice(0,70)+(said.length>70?'…':'')+'”':', no caption found')+(AuroraSelectors.postURL(location.href)?' ('+id+')':'');
  },
  // "Sponsored" (or "Ad") in the header of a home feed post.
  isAd(article){return !!article&&[...article.querySelectorAll('span,a,div')].some(e=>!e.childElementCount&&this.visible(e)&&/^(sponsored|ad|publicidad|patrocinado)$/i.test((e.textContent||'').trim())&&!e.closest('h1,ul')&&e.getBoundingClientRect().top-article.getBoundingClientRect().top<130);},
