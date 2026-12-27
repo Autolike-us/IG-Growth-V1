@@ -29,7 +29,7 @@ button{font:inherit;cursor:pointer;border:1px solid #999;background:#f4f4f4;colo
 <button class="go" id="startTask">▶ Start task preview</button>
 <h2>B · Results</h2>
 <div class="s" id="results">No run yet.</div>
-<button id="check">Check this page</button><button id="labels">List button names on this page</button><button id="showBtn">Show the Aurora button again</button><button id="refresh">Update debug report</button>
+<button id="health">Check Instagram</button><button id="check">Check this page</button><button id="labels">List button names on this page</button><button id="showBtn">Show the Aurora button again</button><button id="refresh">Update debug report</button>
 <label for="report">Debug report (copy this into your report)</label><textarea id="report" rows="6" readonly></textarea>
 </div></div>`;
 document.documentElement.append(host);
@@ -48,17 +48,20 @@ const start=config=>keep().then(()=>send({action:'tester:start',config:{...confi
 $('min').onclick=()=>{T.min=!T.min;keep();size();};const size=()=>{$('body').hidden=T.min;$('min').textContent=T.min?'+':'–';};size();
 $('startTask').onclick=()=>start({action:$('action').value,mode:$('mode').value,target:$('target').value,comment:$('comment').value,commentMany:$('commentMany').checked,perUser:+$('perUser').value,scanLimit:+$('scanLimit').value,limit:+$('limit').value,maxAge:0,videos:false,delay:5,dailyCap:0,exclude:''});
 const wrote=()=>{note='Done: the text is in the "Debug report" box at the bottom.';paint();};
+$('health').onclick=()=>send({action:'tester:health'});
 $('check').onclick=()=>{$('report').value=globalThis.AuroraDiagnose();wrote();};
 $('labels').onclick=()=>{const D=globalThis.AuroraDOM,out=new Set();for(const e of document.querySelectorAll('button,[role="button"],svg[aria-label],textarea,[role="heading"],h1,h2')){if(!D.visible(e))continue;const t=String(e.getAttribute('aria-label')||e.getAttribute('placeholder')||e.innerText||'').replace(/\s+/g,' ').trim();if(t&&t.length<80)out.add(e.tagName.toLowerCase()+': '+t);}$('report').value='PAGE '+location.pathname+'\nLANGUAGE '+document.documentElement.lang+'\n'+[...out].slice(0,120).join('\n');wrote();};
 for(const [id,a] of [['pause','pause'],['resume','resume'],['stop','stop'],['skip','skipTarget']])$(id).onclick=()=>send({action:'tester:'+a});
 $('showBtn').onclick=()=>set({panelHidden:false});
 const report=async()=>{$('report').value=await globalThis.AuroraReport.build(120);};$('refresh').onclick=report;
 async function paint(){
- const x=await get(['job','history','walk']),job=x.job,st=job?.status,c=job?.config||{};
+ const x=await get(['job','history','walk','health']),job=x.job,st=job?.status,c=job?.config||{};
  $('status').textContent=(note?note+'\n':'')+(job?`STATUS: ${st.toUpperCase()}\nTASK: ${c.action} · ${c.mode} · preview\nDONE: ${job.done||0}/${c.limit}   SKIPPED: ${job.skipped||0}   LEFT: ${st==='completed'?0:job.queue?.length||0}\nMESSAGE: ${job.message}`:'Ready. No task has run yet.');
+ const h=x.health;if(h&&Date.now()-h.time<36e5&&!(h.time<(job?.startedAt||0)))$('status').textContent=`CHECK INSTAGRAM: ${h.state==='running'?'RUNNING':'DONE'}\n`+(h.rows||[]).map(r=>(r.ok?'OK · ':'PROBLEM · ')+r.name+(r.detail?' · '+r.detail:'')).join('\n')+'\n\n'+$('status').textContent;
+ if(job?.items?.length&&st==='completed')$('status').textContent+='\nLIST TO APPROVE: '+job.items.length+' lines';
  $('pause').disabled=st!=='running';$('resume').disabled=$('skip').disabled=st!=='paused';$('stop').disabled=!['running','paused'].includes(st);
  if(job){const since=(x.history||[]).filter(h=>h.time>=(job.startedAt||0)).slice(-25);$('results').textContent=since.map((h,n)=>`${n+1}. ${h.message}`).join('\n')+(st==='running'&&x.walk?.id===job.id?'\nNOW: '+x.walk.text:'')||'Working…';}
 }
-chrome.storage.onChanged.addListener((ch,a)=>{if(a!=='local')return;if(ch.job||ch.history||ch.walk)paint();if(ch.job&&['paused','completed','stopped'].includes(ch.job.newValue?.status))report();});
+chrome.storage.onChanged.addListener((ch,a)=>{if(a!=='local')return;if(ch.job||ch.history||ch.walk||ch.health)paint();if(ch.job&&['paused','completed','stopped'].includes(ch.job.newValue?.status))report();});
 paint();report();
 })();

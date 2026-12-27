@@ -1,4 +1,4 @@
-You are testing my Chrome extension, Aurora Instagram Studio 1.2.7 TEST, on my real Instagram account. This build is preview only.
+You are testing my Chrome extension, Aurora Instagram Studio 1.3.0 TEST, on my real Instagram account. This build is preview only.
 
 RULES
 - Never like, follow, unfollow, comment, message, save or share, and never press Instagram's own buttons for these.
@@ -17,16 +17,18 @@ Leave "Look at up to this many posts / accounts" at 10 unless a check says other
 
 Keep my Instagram downloader extension ON: Aurora must work next to it.
 
-CHECKS (only these 9, this is the last retest)
-1. Panel: does it show version 1.2.7? If not, stop and tell me.
-2. Captions: Action "Like posts", From "Profiles / custom user list", Target nasa, Posts per profile 3, limit 3. Start. Expect 3 previewed, with the start of the real caption for each one (not a date, a place or a Facebook notice). Compare them with the posts.
-3. Different comments: Action "Comment on posts", Target nasa, tick "Different comment on each post", two lines: "Amazing picture" and "Thank you for sharing", Posts per profile 2, limit 2. Start. Expect to see which comment goes on which post, and nothing typed on Instagram. Untick it afterwards.
-4. Follow: Action "Follow accounts", Target: nasa and tortacoin, one per line, limit 2. Start. Expect nasa previewed and tortacoin skipped (already following).
-5. Home feed: Action "Like posts", From "Your home feed", look at up to 10, limit 5. Start. Expect it to finish without stopping, also when a post has no comment button. Does the result say how many ads were left out?
-6. Followers: Action "Follow accounts", From "A profile’s followers", Target nasa, look at up to 5, limit 3. Start. Expect accounts previewed.
-7. Commenters: Action "Follow accounts", From "A post’s commenters", Target the link of one NASA post, look at up to 5, limit 2. Start. Expect accounts previewed, and not nasa itself.
-8. Likers: the same post with "A post’s likers". Expect accounts previewed that are really in its Likes window.
-9. Already liked: do this only if I tell you which profile has a post that I liked myself. Never like one for me. Action "Like posts", Target that profile, Posts per profile 3, limit 3. Start. Expect that post not to be in the list and "already liked skipped" in the result. If I did not name one, write NOT DONE.
+CHECKS (only these 9)
+1. Panel: does it show version 1.3.0? If not, stop and tell me.
+2. Press "Check Instagram". Aurora opens my feed, one profile and one post. Wait for "CHECK INSTAGRAM: DONE" (up to 1 minute) and copy every line. Expect only OK.
+3. Owner and caption: Action "Like posts", From "Your home feed", look at up to 10, limit 5. Start. Open each previewed post and compare: is the owner right, also on photos with tagged people? Is it the real caption? Expect a line "LIST TO APPROVE: 5 lines" at the end.
+4. Captions on a profile: Action "Like posts", From "Profiles / custom user list", Target nasa, Posts per profile 3, limit 3. Start. Compare the captions with the posts.
+5. Already liked: do this only if I tell you which profile has a post that I liked myself. Never like one for me. Action "Like posts", Target that profile, Posts per profile 3, limit 3. Start. Expect that post not to be in the list and "already liked skipped" in the result. If I did not name one, write NOT DONE.
+
+SPANISH (I change the language myself. After check 5, stop and ask me to set Instagram to Spanish. Go on when I say it is done. If I say no, write NOT DONE for 6 to 9.)
+6. On nasa's profile press "List button names on this page" and copy the list. Do the same on one NASA post, and with its followers list open.
+7. Press "Check Instagram" and copy every line.
+8. Action "Like posts", Target nasa, Posts per profile 2, limit 2. Start. Expect 2 previewed with the right captions.
+9. Action "Follow accounts", Target: nasa and tortacoin, one per line, limit 2. Start. Expect nasa previewed and tortacoin skipped (already following).
 
 If Aurora resumes by itself, press "Update debug report" and copy the line that says where Resume was pressed.
 

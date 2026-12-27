@@ -33,7 +33,7 @@ globalThis.AuroraSelectors = {
       if (!el.getClientRects().length) return false;
       const href = el.getAttribute('href') || '';
       const label = `${el.textContent || ''} ${el.getAttribute('aria-label') || ''}`;
-      return href.split('?')[0].endsWith(`/${source}/`) || new RegExp(`\\b${source}\\b`, 'i').test(label);
+      return href.split('?')[0].endsWith(`/${source}/`) || new RegExp(`\\b(?:${source}|${source==='followers'?'seguidores':'seguidos'})\\b`, 'i').test(label);
     }) || null;
   }
 };

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0 — Safer to go live
+- **Approve before going live.** After a preview, untick what you do not want, change a comment if needed, and press "Do these". Only those lines are done.
+- **Slow start**, on by default: 10 live actions a day in week 1, then 15, 20 and 25.
+- **Full stop on a warning.** A captcha, a security check or "try again later" now ends the task and keeps live tasks off for 24 hours. Aurora no longer goes on by itself after a captcha.
+- **Check Instagram** in the menu shows which parts of Instagram Aurora still recognises.
+- **Start here** guide in English and Spanish, and a notice about the risk to your account before the first live task.
+- **Instagram in Spanish** (new): Aurora knows the Spanish button names. Preview first and read the results.
+- Fixed: actions done in a profile run that broke off half-way were missing from the daily count.
+
 ## 1.2.7 — The right owner and the real caption
 - Fixed: on a photo with tagged people, Aurora could take a tagged person for the owner of the post. This also decides which posts your exclusion list skips.
 - Fixed: previews show the caption in both ways Instagram shows a post, and say "no caption found" when there is none.
