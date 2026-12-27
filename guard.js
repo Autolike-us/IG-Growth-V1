@@ -24,7 +24,7 @@ globalThis.AuroraGuard={
  // ---- Approve before going live: a preview remembers exactly what it would do, and the person ticks what may really be done.
  collect(job,r){
   if(!job.config?.dry||!r?.preview||!Array.isArray(r.items))return;job.items??=[];
-  for(const x of r.items){if(job.items.length>=200)return;if(!x?.act||!(x.user||x.url))continue;const key=x.act+' '+(x.user||x.url);if(job.items.some(y=>y.act+' '+(y.user||y.url)===key))continue;job.items.push({act:x.act,url:x.url||'',user:x.user||'',text:String(x.text||'').slice(0,200),...(x.comment?{comment:String(x.comment)}:{})});}
+  for(const x of r.items){if(job.items.length>=200)return;if(!x?.act||!(x.user||x.url||x.text))continue;const id=y=>y.act+' '+(y.user||y.url||y.text);if(job.items.some(y=>id(y)===id(x)))continue;job.items.push({act:x.act,url:x.url||'',user:x.user||'',text:String(x.text||'').slice(0,200),...(x.comment?{comment:String(x.comment)}:{})});}
  },
  // Turns the ticked lines into a live task. Only lines from the finished preview itself are accepted, never an address from outside.
  approve(job,picks){

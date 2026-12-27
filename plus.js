@@ -90,7 +90,7 @@ async function careful(run){if((await get('riskOk')).riskOk)return run();after=r
  const paint=async()=>{
   job=(await get('job')).job;const show=job?.status==='completed'&&job.config?.dry&&job.items?.length>0;card.hidden=!show;if(!show){shown='';return;}if(shown===job.id)return;shown=job.id;
   list.replaceChildren(...job.items.map((x,i)=>{
-   const r=el('div','apRow'),b=el('input'),d=el('div'),can=!!(x.user||x.url);b.type='checkbox';b.checked=can;b.disabled=!can;b.dataset.i=i;b.id='ap'+i;const l=el('label',null,(WORD[x.act]||x.act)+' '+(x.text||(x.user?'@'+x.user:x.url)));l.htmlFor=b.id;d.append(l);
+   const r=el('div','apRow'),b=el('input'),d=el('div'),can=!!(x.user||x.url);b.type='checkbox';b.checked=can;b.disabled=!can;b.dataset.i=i;b.id='ap'+i;const l=el('label',null,(WORD[x.act]||x.act)+' '+(x.text||(x.user?'@'+x.user:x.url)));l.htmlFor=b.id;d.append(l);if(!can){r.classList.add('off');d.append(el('span',null,' (no direct link was found, so it cannot be done from this list)'));}
    if(x.url){const a=el('a',null,' Open');a.href=x.url;a.target='_blank';a.rel='noreferrer';d.append(a);}
    if(x.comment){const t=el('input');t.type='text';t.value=x.comment;t.maxLength=G.site.maxComment;t.setAttribute('aria-label','Comment for this post');d.append(t);}
    r.append(b,d);return r;}));label();
