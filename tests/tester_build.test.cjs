@@ -28,7 +28,7 @@ const site=u=>{const p=new URL(u).pathname;let m;
  if((m=p.match(/^\/(?:[\w.]+\/)?p\/(\w+)/)))return doc(`<article>${head('owner.'+m[1].toLowerCase())}<h1>Post text ${m[1]}</h1>${acts(m[1]==='H2')}<textarea placeholder="Add a comment…"></textarea></article>`);
  return doc(`<header><h2>${p.split('/')[1]}</h2><button>${p.includes('followed')?'Following':'Follow'}</button><a id="fl" href="${p}followers/">3 followers</a></header>${grid(p.split('/')[1],['AAA','BBB','CCC','DDD'])}`)+popup+list;};
 // Independent parts, each with its own browser, run side by side; the zip is built once before they start.
-const PARTS=['like','comment','follow','hashtag','feed','followers','likers','commenters','dashboard','health'],part=process.argv[2];
+const PARTS=['like','comment','follow','hashtag','feed','followers','likers','commenters','dashboard','health','filters','own'],part=process.argv[2];
 if(!part){execFileSync('node',[path.join(ROOT,'scripts/package.cjs'),'--tester']);
  Promise.all(PARTS.map(n=>new Promise(done=>{let out='';const t0=Date.now(),c=spawn(process.execPath,[__filename,n],{env:process.env});c.stdout.on('data',d=>out+=d);c.stderr.on('data',d=>out+=d);c.on('close',code=>{console.log('== '+n+' '+Math.round((Date.now()-t0)/1000)+'s\n'+out);done(code);});}))).then(c=>process.exit(c.some(x=>x!==0)?1:0));
 }else (async()=>{
@@ -67,6 +67,11 @@ if(!part){execFileSync('node',[path.join(ROOT,'scripts/package.cjs'),'--tester']
    await d.click('#guideTab');check('dashboard: Start here is there in English and Spanish',/Leave Slow start on/.test(await d.innerText('#guide')));await d.click('#guideLang');check('…in Spanish',/inicio lento/.test(await d.innerText('#guide')));await d.click('#studioTab');
    const r=await d.evaluate(()=>chrome.runtime.sendMessage({action:'start',config:{action:'follow',mode:'users',target:'nasa',perUser:1,limit:1,scanLimit:1,delay:5,maxAge:0,dailyCap:0,dry:false}}));check('a live task from the dashboard is refused in the test build',r.ok===false&&/preview only/.test(r.error));
    check('nothing was attempted',await d.evaluate(async()=>!Object.keys((await chrome.storage.local.get('receipts')).receipts||{}).length));}
+  if(part==='filters'){const {r}=await run({action:'follow',mode:'commenters',target:'https://www.instagram.com/p/LKS/',scanLimit:5,limit:5,words:'beautiful',never:'@hal.eight'});
+   check('panel: comment words and never touch work together: '+r,!/hal.eight/.test(r)&&/follow @gus.seven, who wrote “So very beautiful, thank you gus.seven”/.test(r));}
+  if(part==='own'){await el('replies').click();let t=await until(/REPLY HELPER: DONE/);check('panel: Reply helper answers: '+t.split('\n')[1],/new comments? on/.test(t));
+   await el('posts').click();t=await until(/MY POSTS: DONE/);check('panel: my posts are listed',/posts read/.test(t)&&/1\. .*likes/.test(await el('results').innerText()));
+   await el('back').click();t=await until(/UNFOLLOW HELPER: DONE/);check('panel: the unfollow helper ends with a clear message: '+t.split('\n')[1],/did not say how many|showed only|did not open|Could not find|do not follow you back/.test(t));check('nothing was pressed',await pg.evaluate(()=>!window.pressed));}
   if(process.env.SHOW)console.log(await el('results').innerText());console.log(passed+' tester-build checks passed');
  }finally{await ctx.close();fs.rmSync(tmp,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exit(1);});

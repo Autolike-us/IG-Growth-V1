@@ -1,9 +1,9 @@
-# Aurora 2.4.0
+# Aurora Instagram Studio 1.4.0
 
 ## Update
 1. Stop the old Aurora task.
 2. Extract this ZIP. Copy ALL files from aurora-ig into your original unpacked extension folder, replacing existing files. This preserves history/settings.
-3. Open chrome://extensions, click Reload, verify version 2.0.0.
+3. Open chrome://extensions, click Reload, verify version 1.4.0.
 4. Refresh Instagram tabs. Stop any old-version task and create a new one.
 5. Floating Aurora button > Open full studio > choose Action and Find targets from.
 6. Begin with Preview only and an action limit of 1. Preview never likes, follows, unfollows, or types/posts comments.
@@ -31,6 +31,15 @@ One action per task. Post age/video filters apply to post likes/comments. Posts 
 - Location: a specific place URL containing a numeric ID, or the ID alone. Example: https://www.instagram.com/explore/locations/114897945188014/mexico-city-mexico/
   Use Find a location to browse country, city, then a particular place. Directory URLs and plain place names are not post-feed targets.
 - Direct posts: post/reel URLs separated by commas/whitespace. Both /p/ID/ and /username/p/ID/ work.
+
+## Filters, never touch, reports
+
+- **Advanced**: skip private accounts, accounts without a photo or posts, and accounts above a number of followers. They apply to follows and to profiles you work on, not to the owners of posts from a hashtag, place, feed or direct links. A value that cannot be read counts as a reason to skip.
+- **Never touch**: friends, customers and competitors that every task leaves alone.
+- **Unfollow helper**: up to 3,000 followers and 3,000 following. It needs the whole list (at most 5% missing) before it shows a name.
+- **Reply helper**: simple rules and your own saved answers, no AI. It never sends, and it cannot see whether you already answered.
+- **My posts**: up to 30 of your newest posts with likes and comments. If you hide like counts, likes may stay empty.
+- **Activity history**: every real action since 1.4.0 with date, account, comment and result, as a table and a CSV file.
 
 ## Pacing, caps and limits
 

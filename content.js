@@ -1,6 +1,6 @@
 (()=>{
  if(globalThis.__auroraContent)return;globalThis.__auroraContent=true;
- const D=AuroraDOM,S=AuroraSelectors,W=AuroraWords;let locked=false;
+ const D=AuroraDOM,S=AuroraSelectors,W=AuroraWords,F=AuroraFacts;let locked=false;
  // Short trace of what this step saw; sent back with the result so the background can log it (never includes cookies or tokens).
  let trace=[];const T=(...a)=>{trace.push(a.join(' ').slice(0,160));if(trace.length>40)trace.shift();};
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -69,12 +69,17 @@
  }
  function postDate(root){return [...root.querySelectorAll('a[href]')].filter(a=>S.pageKey(a.href)===S.pageKey(location.href)).map(a=>a.querySelector('time[datetime]')).find(Boolean);}
  async function receipt(key,status){const {receipts={}}=await chrome.storage.local.get('receipts');receipts[key]={status,time:Date.now()};await chrome.storage.local.set({receipts});}
- async function perform(key,id,click,confirm,message){
+ // Accounts to leave alone: null, or the reason.
+ const out=(c,name)=>(c.never||[]).includes(name)?'on your never touch list':c.exclude.includes(name)?'excluded':null;
+ // The person's own record of every real action: what, when, on whom, from which account.
+ async function record(key,rec,result){if(!rec)return;const {actionLog=[]}=await chrome.storage.local.get('actionLog');actionLog.push({t:Date.now(),me:key.split(':')[0],act:key.split(':')[1],user:rec.user||'',url:rec.url||'',comment:rec.comment||'',result});await chrome.storage.local.set({actionLog:actionLog.slice(-10000)});}
+ async function perform(key,id,click,confirm,message,rec){
   const {receipts={}}=await chrome.storage.local.get('receipts');
   if(receipts[key])return {message:`Skipped: this action was already ${receipts[key].status}. Check Instagram before creating another task.`};
   await think(900,2600);
   await active(id);await receipt(key,'attempted');await active(id);await click();T('click sent');
   const ok=await until(confirm,id,9000);T('confirmed',!!ok);
+  await record(key,rec,ok?'done':'sent, not confirmed');
   if(!ok)throw Error('Action was sent but could not be confirmed. It will not be automatically repeated. Check Instagram.');
   await receipt(key,'confirmed');return {performed:true,message};
  }
@@ -82,9 +87,10 @@
  async function postAction(c,id,root,actor){
   const author=await until(()=>D.author(root),id);T('author found',!!author);
   if(actor&&author&&author===actor)return {message:'Skipped: this is your own post.'};
-  if(author&&c.exclude.includes(author))return {message:'Skipped: excluded post author.'};
+  if(author){const why=out(c,author);if(why)return {message:`Skipped: @${author} is ${why}.`};}
+  else if(c.never?.length||c.exclude.length)return {message:'Skipped: could not see who owns this post, so it may be somebody you want left alone.'};
   if(c.videos&&(root.querySelector('video')||location.pathname.includes('/reel/')))return {message:'Skipped: video filter.'};
-  if(c.maxAge){const time=postDate(root);if(!time)throw Error('Cannot determine the post date with the age filter enabled.');if(Date.now()-Date.parse(time.dateTime)>c.maxAge*86400000)return {message:'Skipped: older than your age filter.'};}
+  if(c.maxAge){const shown=await until(()=>postDate(root),id,3000),time=shown?Date.parse(shown.dateTime):F.time(S.postURL(location.href));if(!time)return {message:'Skipped: the date of this post could not be read.'};if(Date.now()-time>c.maxAge*86400000)return {message:'Skipped: older than your age filter.'};}
   if(c.action==='like'){
    const bar=await until(()=>D.bar(root),id);T('action bar',!!bar);
    if(!bar)T('Heart not recognised. Icons here:',[...new Set([...root.querySelectorAll('svg[aria-label]')].map(e=>e.getAttribute('aria-label').slice(0,30)))].slice(0,20).join(' | '));
@@ -97,7 +103,7 @@
    return perform(`${actor}:like:${S.pageKey(location.href)}:${id}`,id,()=>{
     // Last look before the click: on a post you already like, this same button takes the like away.
     const now=D.bar(root.isConnected?root:(postRoot()||root)),live=now?.querySelector(W.svg('Like'))?.closest('button,[role="button"]');if(!now||now.querySelector(W.svg('Unlike'))||!live)throw Object.assign(Error('Skipped: the post changed right before the click (it may already be liked). No click was sent.'),{noClick:true});
-    live.click();},()=>D.bar(root.isConnected?root:(postRoot()||root))?.querySelector(W.svg('Unlike')),'Liked post.').catch(e=>{if(e.noClick)return {message:e.message};throw e;});
+    live.click();},()=>D.bar(root.isConnected?root:(postRoot()||root))?.querySelector(W.svg('Unlike')),'Liked post.',{user:author,url:S.postURL(location.href)}).catch(e=>{if(e.noClick)return {message:e.message};throw e;});
   }
   if(c.action==='comment'){
    // Instagram can replace the comment box while typing, so always look it up fresh instead of holding on to one element.
@@ -122,7 +128,7 @@
    {let f=findField();if(f&&f.value!==want){T('final text mismatch; restoring');f.focus();setter.call(f,want);f.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText'}));await wait(400);f=findField();}T('typed',[...want].length,'characters');if(!f||f.value.trim()!==want)throw Error('Typing did not complete as expected. Nothing was submitted.');}
    const submit=await until(()=>{const f=findField(),form=f&&(f.closest('form')||f.parentElement),b=form&&D.button(form,'Post');return b&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'?b:null;},id,5000);T('post button found',!!submit,'box still attached',field.isConnected);
    if(!submit)throw Error('Comment prepared but Post control is unavailable. Nothing was submitted.');
-   return perform(key,id,()=>submit.click(),()=>{const f=findField();return (!f||!f.value.trim())&&ownComment();},'Posted your comment.');
+   return perform(key,id,()=>submit.click(),()=>{const f=findField();return (!f||!f.value.trim())&&ownComment();},'Posted your comment.',{user:author,url:S.postURL(location.href),comment:want});
   }
   throw Error('Unsupported post action.');
  }
@@ -154,9 +160,15 @@
   }
   if(S.pageKey(location.href)!==profileKey){history.back();await wait(1200);}
  }
+ const facts=name=>F.profile(name,(D.scope()||document.body).querySelector('header'),emptyWhy(),gridTiles().length);
+ // The account filters: opens nothing, reads the profile that is on screen.
+ async function unwanted(c,name,id){
+  if(!F.wants(c))return null;let f=facts(name);for(let t=0;t<8000&&/^could not/.test(F.reject(c,f)||'');t+=500){await active(id);await wait(500);f=facts(name);}
+  T('profile facts',JSON.stringify(f));return F.reject(c,f);
+ }
  async function walk(s,c,id,actor){
   const name=S.profileName(location.href)?.toLowerCase();if(name!==s.username)throw Error('Profile changed; refusing to act on a different account.');
-  if(c.exclude.includes(name)||actor===name)return {message:'Skipped: own or excluded profile.'};
+  {const why=out(c,name);if(why)return {message:`Skipped: @${name} is ${why}.`};if(actor===name)return {message:'Skipped: your own profile.'};const no=await unwanted(c,name,id);if(no)return {message:`Skipped @${name}: ${no}.`};}
   const profileKey=S.pageKey(location.href);
   if(postRoot())await closePost(profileKey);
   const tile=await until(()=>gridTiles()[0]||(emptyWhy()?'none':null),id,15000);
@@ -204,6 +216,8 @@
   const extra=skippedLiked?` (${skippedLiked} already liked skipped)`:'';
   return c.dry?{preview:true,count:acted,skipped:passed,items,message:`Preview: would ${c.action==='comment'?'comment on':'like'} ${acted} post${acted===1?'':'s'} on @${name}${extra}${about.length?': '+about.join(', '):''}. ${c.action==='comment'?(c.commentMany?'Comments are picked at random. ':'Comment: “'+c.comment+'”. '):''}Nothing changed.`}:{performed:true,count:acted,skipped:passed,message:`${verb[0].toUpperCase()+verb.slice(1)} ${acted} post${acted===1?'':'s'} on @${name}${extra}.`};
  }
+ // Who wrote what under the open post, with the link to that comment.
+ const commentsOf=root=>D.commentRows(root).map(row=>({user:D.names(row)[0],text:D.commentText(row),url:row.querySelector('a[href*="/c/"]')?.href||''})).filter(x=>x.user);
  async function step(s,c,id){
   await active(id);
   if(!await until(()=>D.scope(),id,15000))throw Error('Instagram did not render this page. Check access and resume.');
@@ -224,7 +238,11 @@
   if(s.kind==='users'){
    if(s.source==='commenters'){
     if(!await until(()=>D.commenters(root).length,id))throw Error('No rendered comment authors found. Open/load comments on the task post and resume.');
-    return {users:await collect(root,()=>D.commenters(root),c.scanLimit,id),note:'Comment authors only; hidden comments are not accessible.'};
+    // Not the owner of the post, and not yourself: you want their audience.
+    const owner=D.author(root),me=D.actor(),said=new Map();
+    const read=()=>{for(const x of commentsOf(root))if(x.user!==owner&&x.user!==me){const l=said.get(x.user)||[];if(!l.includes(x.text))l.push(x.text);said.set(x.user,l);}return [...said.keys()];};
+    const all=await collect(root,read,c.scanLimit,id),pick=n=>said.get(n).find(t=>F.says(t,c.words)),users=c.words?.length?all.filter(pick):all;
+    return {users,said:Object.fromEntries(users.map(n=>[n,(c.words?.length?pick(n):said.get(n)[0]).slice(0,140)])),note:c.words?.length?`Read the comments of ${all.length} people; ${users.length} used your words.`:'Comment authors only; hidden comments are not accessible.'};
    }
    let dialog=D.listDialog(s.source);
    if(!dialog){const button=await until(()=>s.source==='likers'?D.likerControl(root):S.listControl(root,s.source),id);if(!button)throw Error(`Could not find the ${s.source} control. Open that list on the task tab and resume.`);button.click();dialog=await until(()=>D.listDialog(s.source,true),id);}
@@ -237,22 +255,26 @@
   const actor=D.actor();T('signed in',!!actor);
   if(s.kind==='account'){
    const name=S.profileName(location.href)?.toLowerCase();if(name!==s.username)throw Error('Profile changed; refusing to act on a different account.');
-   if(c.exclude.includes(name)||actor===name)return {message:'Skipped: own or excluded profile.'};
+   {const why=out(c,name);if(why)return {message:`Skipped: @${name} is ${why}.`};if(actor===name)return {message:'Skipped: your own profile.'};}
    const header=root.querySelector('header')||root;
    await until(()=>D.button(header,'Follow')||D.button(header,'Follow back')||D.button(header,'Following')||D.button(header,'Requested')||D.button(header,'Edit profile'),id);
    if(D.button(header,'Edit profile'))return {message:'Skipped: your own profile.'};
    if(c.action==='follow'){
     if(D.button(header,'Following')||D.button(header,'Requested'))return {message:'Skipped: already following or requested.'};
     const button=D.button(header,'Follow')||D.button(header,'Follow back');if(!button)throw Error('Follow control unavailable.');
-    if(c.dry)return {preview:true,message:`Preview: follow @${name}. No change made.`,items:[{act:'follow',user:name,url:`https://www.instagram.com/${name}/`}]};
+    const no=await unwanted(c,name,id);if(no)return {message:`Skipped @${name}: ${no}.`};
+    if(c.dry){
+     const secret=facts(name).priv===true?' (private account: this sends a request)':'',line='@'+name+(s.said?', who wrote “'+s.said+'”':'')+secret;
+     return {preview:true,message:`Preview: follow ${line}. No change made.`,items:[{act:'follow',user:name,url:`https://www.instagram.com/${name}/`,...(s.said||secret?{text:line}:{})}]};
+    }
     if(!actor)throw Error('Cannot identify the signed-in account. Refresh Instagram.');
-    return perform(`${actor}:follow:${name}:${id}`,id,()=>button.click(),()=>D.button(header,'Following')||D.button(header,'Requested'),`Followed/requested @${name}.`);
+    return perform(`${actor}:follow:${name}:${id}`,id,()=>button.click(),()=>D.button(header,'Following')||D.button(header,'Requested'),`Followed/requested @${name}.`,{user:name,url:`https://www.instagram.com/${name}/`});
    }
    if(c.action!=='unfollow'||c.mode!=='users')throw Error('Unfollow requires an explicit username list.');
    const following=D.button(header,'Following');if(!following)return {message:'Skipped: not currently following.'};
    if(c.dry)return {preview:true,message:`Preview: unfollow @${name}. No change made.`,items:[{act:'unfollow',user:name,url:`https://www.instagram.com/${name}/`}]};
    if(!actor)throw Error('Cannot identify the signed-in account. Refresh Instagram.');
-   return perform(`${actor}:unfollow:${name}:${id}`,id,async()=>{following.click();const confirm=await until(()=>[...document.querySelectorAll('[role="dialog"]')].map(d=>D.button(d,'Unfollow')).find(Boolean),id);if(!confirm)throw Error('Unfollow confirmation did not appear. Nothing else was clicked.');await active(id);confirm.click();},()=>D.button(header,'Follow')||D.button(header,'Follow back'),`Unfollowed @${name}.`);
+   return perform(`${actor}:unfollow:${name}:${id}`,id,async()=>{following.click();const confirm=await until(()=>[...document.querySelectorAll('[role="dialog"]')].map(d=>D.button(d,'Unfollow')).find(Boolean),id);if(!confirm)throw Error('Unfollow confirmation did not appear. Nothing else was clicked.');await active(id);confirm.click();},()=>D.button(header,'Follow')||D.button(header,'Follow back'),`Unfollowed @${name}.`,{user:name,url:`https://www.instagram.com/${name}/`});
   }
   if(s.kind==='walk')return walk(s,c,id,actor);
   if(s.kind!=='engage')throw Error('Unknown step. Create a new task.');
@@ -302,4 +324,37 @@
  }
  chrome.runtime.onMessage.addListener((m,s,reply)=>{if(m.action!=='step'||s.id!==chrome.runtime.id)return;if(locked){reply({wait:'Waiting for the current step.'});return;}locked=true;trace=[];const diag=()=>{try{return globalThis.AuroraDiagnose();}catch{return '';}};step(m.step,m.config,m.jobId).then(r=>reply({...r,trace}),e=>reply({error:e.message,trace,diag:diag(),stack:String(e.stack||'').split('\n').slice(0,4).join('\n')})).finally(()=>locked=false);return true;});
  chrome.runtime.onMessage.addListener((m,s,reply)=>{if(m.action!=='health'||s.id!==chrome.runtime.id||s.tab)return;health(m.page).then(reply,e=>reply({error:e.message}));return true;});
+ // ===== Reply helper, best posts and unfollow helper: read the person's own pages. Apart from opening a list or the comments, nothing is pressed. =====
+ let listSeen=null;
+ async function readOwn(m){
+  const look=async(fn,ms)=>{for(let t=0;t<ms;t+=400){blocked();const v=fn();if(v)return v;await wait(400);}return null;};blocked(true);
+  if(m.what==='me'){const me=await look(()=>D.actor(),12000);if(!me)throw Error('Cannot identify the signed-in account. Sign in to Instagram and try again.');return{me};}
+  if(!await look(()=>S.pageKey(location.href)===S.pageKey(m.url),10000))throw Error('Instagram opened a different page. Try again.');
+  if(m.what==='grid'){
+   await look(()=>gridTiles().length||emptyWhy(),15000);const got=new Set();let stale=0;
+   for(let i=0;i<20&&got.size<m.max&&stale<3;i++){const before=got.size;for(const a of gridTiles())got.add('https://www.instagram.com/p/'+S.postURL(a.href).split('/')[4]+'/');stale=got.size===before?stale+1:0;if(got.size>=m.max)break;window.scrollBy(0,innerHeight);await wait(900);blocked();}
+   return{posts:[...got].map(url=>({url,time:F.time(url)}))};
+  }
+  if(m.what==='list'){
+   // Read in short rounds, so the task can be stopped and nothing times out. Every round goes on where the last one ended.
+   const total=facts(m.me)[m.source];if(!m.more){listSeen={names:new Set(),stale:0};if(total===0)return{names:[],total,end:true};const b=await look(()=>S.listControl((D.scope()||document.body).querySelector('header')||D.scope(),m.source),12000);if(!b)throw Error(`Could not find your ${m.source} list.`);b.click();}
+   const box=()=>D.listDialog(m.source,true);if(!listSeen||!await look(()=>{const d=box();return d&&D.listed(d,m.source).length;},12000))throw Error(`Your ${m.source} list did not open. Try again.`);
+   for(const t0=Date.now();Date.now()-t0<12000&&listSeen.stale<5&&listSeen.names.size<m.max;){
+    const d=box();if(!d)throw Error('The list was closed. Try again.');const before=listSeen.names.size;for(const n of D.listed(d,m.source))if(n!==m.me)listSeen.names.add(n);listSeen.stale=listSeen.names.size===before?listSeen.stale+1:0;
+    if(total!=null&&listSeen.names.size>=total)break;const sc=D.scrollContainer(d);if(sc)sc.scrollTop=sc.scrollHeight;else listSeen.stale++;await think(900,1500);blocked();
+   }
+   const n=listSeen.names.size;return{names:[...listSeen.names],total,end:listSeen.stale>=5||n>=m.max||(total!=null&&n>=total)};
+  }
+  if(m.what==='post'){
+   await look(()=>D.scope()&&D.bar(D.scope()),12000);const root=D.scope();if(!root)throw Error('Your post did not open. Try again.');
+   const f=F.post(m.url,root),shown=postDate(root),post={url:m.url,time:shown?Date.parse(shown.dateTime):F.time(m.url),...f};
+   if(!m.max||f.comments===0)return{post,list:[]};
+   const rows=()=>commentsOf(root),got=new Map(),none=()=>/No comments yet|Aún no hay comentarios|Todavía no hay comentarios/i.test(document.body.innerText||'');
+   let open=await look(()=>rows().length||none(),6000);if(!open){const b=D.bar(root)?.querySelector(W.svg('Comment'))?.closest('button,[role="button"]');if(b){b.click();open=await look(()=>rows().length,5000);}}
+   for(let i=0,stale=0;open&&i<6&&got.size<m.max&&stale<2;i++){const b=got.size;for(const x of rows())if(x.user!==m.me&&x.text)got.set(x.user+' '+x.text,x);stale=got.size===b?stale+1:0;const box=D.scrollContainer(root);if(box)box.scrollTop+=Math.max(300,box.clientHeight*.8);await wait(700);blocked();}
+   return{post,list:[...got.values()].slice(0,m.max),unread:!open};
+  }
+  throw Error('Unknown request.');
+ }
+ chrome.runtime.onMessage.addListener((m,s,reply)=>{if(m.action!=='readOwn'||s.id!==chrome.runtime.id||s.tab)return;readOwn(m).then(reply,e=>reply({error:e.message}));return true;});
 })();

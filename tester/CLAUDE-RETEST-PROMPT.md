@@ -1,4 +1,4 @@
-You are testing my Chrome extension, Aurora Instagram Studio 1.3.1 TEST, on my real Instagram account. This build is preview only. Instagram stays in Spanish for checks 1 to 4.
+You are testing my Chrome extension, Aurora Instagram Studio 1.4.0 TEST, on my real Instagram account. This build is preview only. Set Instagram to English first, with its own language menu.
 
 RULES
 - Never like, unlike, follow, unfollow, comment, message, save or share, and never press Instagram's own buttons for these.
@@ -9,16 +9,22 @@ RULES
 - Do not try to open chrome:// pages, the Aurora dashboard or its toolbar popup.
 
 HOW IT WORKS
-Open https://www.instagram.com/ in one tab and stay in that tab. The box "Aurora Instagram — TEST PANEL" is on the left. Aurora changes the page by itself during a run. Do not click or navigate while STATUS is RUNNING. Wait until it says COMPLETED or PAUSED (up to 4 minutes for each check).
+Open https://www.instagram.com/ in one tab and stay in that tab. The box "Aurora Instagram — TEST PANEL" is on the left. Aurora changes the page by itself during a run. Do not click or navigate while STATUS is RUNNING. Wait until it says COMPLETED or PAUSED (up to 4 minutes for each check, 5 for check 8).
 You may read the box with JavaScript: document.getElementById('aurora-tester').shadowRoot.getElementById('status').textContent (also 'results', and .value for 'report').
 If STATUS is PAUSED: copy the MESSAGE and the debug report, press Stop, then go to the next check.
 
-CHECKS (only these 5, this is the last retest)
-1. Panel: does it show version 1.3.1? If not, stop and tell me.
-2. Already liked, in Spanish (the most important one): Action "Like posts", From "Profiles / custom user list", Target [PROFILE], Posts per profile 6, limit 6. Start. Expect every post that has my like to be left out, "already liked skipped" in the result, and the same number after SKIPPED. Then open the previewed posts and the skipped ones: does any previewed post already have my like (a red heart)?
-3. Open one post of that profile that has my like. Press "List button names on this page" and copy the list, with people's names replaced by [name]. Which name does the red heart have?
-4. Comments and feed, in Spanish. First: Action "Comment on posts", Target nasa, comment "Amazing picture", Posts per profile 2, limit 2. Start. Expect 2 previewed and nothing typed on Instagram. Then: Action "Like posts", From "Your home feed", look at up to 6, limit 5. Start. Is any previewed post an ad ("Publicidad" or "Anuncio")? Does the result say how many ads were left out?
-5. Set Instagram back to English with its own language menu, and tell me when it is done.
+In checks 6, 7 and 8 the box says REPLY HELPER, MY POSTS or UNFOLLOW HELPER above STATUS. Wait until it says DONE. "Stop reading" ends them if needed.
+After each check, put back what it changed: empty the words, never touch and days boxes, set numbers to 0 and untick the three "Skip accounts" boxes.
+
+CHECKS (only these 8)
+1. Panel: does it show version 1.4.0? If not, stop and tell me.
+2. Commenters with words: open instagram.com/nasa, open a recent post that is not pinned and has many comments, and copy its address. Then: Action "Follow accounts", From "A post’s commenters", Target that address, "Only commenters who used these words": the, nasa, wow. Look at up to 10, limit 3. Start. Expect lines like: follow @name, who wrote “…”. Does each comment have one of the words (or a longer word that starts with it), did that person write it, and is the text clean (no "2d", "Reply" or number of likes in it)?
+3. Never touch: do check 2 again, with one of the names it found in "Never touch these accounts". Expect that this name is gone.
+4. Account filters: Action "Follow accounts", From "Profiles / custom user list", Target: nasa and one small public account that I do not follow. Tick the three "Skip" boxes and set "more followers than" to 1000000. Limit 2. Start. Expect @nasa skipped, and the other account previewed or skipped with a reason. Is each reason true on the profile page?
+5. Old posts: Action "Like posts", From "Profiles / custom user list", Target nasa, Posts per profile 3, limit 3, "Skip posts older than" 7. Start. Are the posts in the result all from the last 7 days?
+6. Press "Reply helper: read my comments". It reads my own 3 newest posts. Expect DONE, and one line for each comment with a suggested answer in the language of the comment. If my posts have no comments, "0 new comments" is a PASS. If it says comments could not be opened although there are comments, that is a FAIL.
+7. Press "Read my best posts". Expect DONE and a list with date, likes and comments. Compare two lines with the posts themselves: are the numbers and the date right?
+8. Press "Who does not follow me back". It only opens my two lists and scrolls them (up to 5 minutes). Expect DONE and a list, or a message that Instagram did not show the whole list (then copy it word for word; that is a PASS). Take 3 names from the list and search for each in my own followers list on Instagram. If any of them does follow me, that is a FAIL. Never press Unfollow or Remove.
 
 REPORT
 One line for each check: number, PASS / FAIL / NOT DONE, and the final MESSAGE word for word.

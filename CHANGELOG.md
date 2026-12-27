@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0 — Choose better, answer more
+- **Never touch**: a list of friends, customers and competitors that every task skips. It is read again before every step and when you approve a preview. A post whose owner cannot be read is skipped while the list is in use.
+- **Unfollow helper**: reads your followers and following lists and shows who does not follow you back. You tick the names; they go through the normal preview and approval. If Instagram does not show a whole list, no names are shown.
+- **Reply helper**: reads new comments on your own newest posts and suggests an answer in English or Spanish. You approve each one: Aurora copies it and opens the comment, you send it.
+- **Account filters**: skip private accounts, accounts without a photo or posts, and accounts with more followers than you choose. What cannot be read is skipped, with the reason.
+- **Old posts**: a post whose date cannot be read is skipped. Before, it stopped the task.
+- **Commenters**: the preview shows what each person wrote, you are left out yourself, and you can ask only for people who used certain words.
+- A preview says when an account is private, because a follow is then a request.
+- **What Aurora really did**: every real action with date, account, comment and result, and a CSV download.
+- **My posts**: your newest posts by likes and comments, with a CSV download.
+
 ## 1.3.2 — Final
 - A preview names every post, not only the first 10.
 

@@ -75,6 +75,11 @@ globalThis.AuroraDOM={
   }
   return [...new Set(rows)];
  },
+ // What the person wrote, without the name, the date, the buttons and the counters around it.
+ commentText(row){const who=this.names(row)[0]||'',t=s=>String(s||'').replace(/\s+/g,' ').trim(),NOT=/^(reply|responder|see translation|ver traducción|verified|verificado|author|autora?|edited|editado|follow|seguir|like|me gusta|·|•|[\d.,]+ ?(k|m|mil)? ?(likes?|me gusta)|(hace )?\d+ ?(s|m|min|h|d|w|sem|días?|semanas?)|(view|ver|hide|ocultar).*(repl|respuesta).*)$/i;
+  // Piece by piece: a date, a counter or a button can stand on the same line as the words.
+  const out=[],w=document.createTreeWalker(row,NodeFilter.SHOW_TEXT);for(let n=w.nextNode();n;n=w.nextNode()){const e=n.parentElement,x=t(n.textContent);if(!x||!this.visible(e)||e.closest('time,svg,a[href*="/c/"],a[href*="/liked_by/"],style,script'))continue;const b=e.closest('button,[role="button"]');if(b&&b!==row&&row.contains(b)&&!b.querySelector('[dir="auto"]'))continue;if(x.toLowerCase()===who||NOT.test(x))continue;out.push(x);}
+  return out.join(' ');},
  // People who commented; the post's owner answering on their own post is not one of them.
  commenters(root){const own=this.author(root);return [...new Set(this.commentRows(root).map(row=>this.names(row)[0]).filter(n=>n&&n!==own))];},
  likerControl(root){
@@ -100,6 +105,12 @@ globalThis.AuroraDOM={
   const titled=all.filter(e=>[...e.querySelectorAll('h1,h2,h3,[role="heading"]')].some(h=>W.list(h.textContent,want))||W.list(e.getAttribute('aria-label'),want));
   const pool=titled.length?titled:opened?all.filter(e=>!this.bar(e)):[];
   return pool.filter(e=>this.listNames(e).length).pop()||(titled.length?titled.pop():(opened?all.filter(e=>!this.bar(e)&&this.controls(e).some(b=>/^(Follow|Following)$/.test(this.text(b)))).pop():undefined));
+ },
+ // The accounts of the open followers / following window, without the people Instagram suggests below them.
+ listed(dialog,source){
+  const sug=[...dialog.querySelectorAll('span,div,h2,h3,h4')].find(e=>!e.childElementCount&&/^(Suggested for you|Suggestions for you|Sugerencias para ti|Sugerido para ti)$/i.test((e.textContent||'').trim()));
+  const label=a=>{for(let e=a.parentElement,n=0;e&&e!==dialog&&n<8;e=e.parentElement,n++){const b=this.controls(e).map(x=>this.text(x)).find(x=>/^(Follow|Follow back|Following|Requested)$/.test(x));if(b)return b;}return '';};
+  return [...new Set([...dialog.querySelectorAll('a[href]')].filter(a=>this.visible(a)&&!(sug&&sug.compareDocumentPosition(a)&Node.DOCUMENT_POSITION_FOLLOWING)).map(a=>[AuroraSelectors.profileName(a.href)?.toLowerCase(),a]).filter(([n,a])=>n&&(source!=='following'||!/^Follow( back)?$/.test(label(a)))).map(x=>x[0]))];
  },
  scrollContainer(root){return [root,...root.querySelectorAll('div,ul')].filter(e=>e.clientHeight>80&&e.scrollHeight>e.clientHeight+40&&/auto|scroll/.test(getComputedStyle(e).overflowY)).sort((a,b)=>b.scrollHeight-a.scrollHeight)[0];},
  actor(){const root=document.querySelector('main');return [...document.querySelectorAll('a[href]')].filter(a=>!root?.contains(a)&&a.querySelector('img[alt*="profile picture"],img[alt^="Foto del perfil" i],img[alt^="Foto de perfil" i]')).map(a=>AuroraSelectors.profileName(a.href)).find(Boolean)?.toLowerCase();}

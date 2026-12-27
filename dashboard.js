@@ -1,5 +1,5 @@
-const $=id=>document.getElementById(id); const fields=['action','comment','commentMany','scanLimit','mode','target','perUser','limit','delay','maxAge','dailyCap','exclude','dry','videos'];
-const hints={feed:'Nothing to enter: Aurora uses the posts in your own home feed, scrolling it for you, up to the discovery limit.',users:'Separate usernames with commas or new lines.',followers:'One username. Loads available accounts from the follower dialog up to the discovery limit.',following:'One username. Loads available accounts from the following dialog up to the discovery limit.',commenters:'Paste an Instagram post URL. Discovers currently rendered commenters.',likers:'Paste an Instagram post URL. Discovers accounts from the visible likes dialog.',hashtag:'Enter one #hashtag, its /explore/tags/ URL, or Instagram hashtag search URL.',location:'Paste a specific place URL or numeric location ID. Country/city directories do not contain posts.',posts:'Paste post or reel URLs, separated by commas or new lines.'};
+const $=id=>document.getElementById(id); const fields=['action','comment','commentMany','scanLimit','mode','target','perUser','limit','delay','maxAge','dailyCap','exclude','dry','videos','words','skipPrivate','skipNoPhoto','skipNoPosts','maxFollowers'];
+const hints={feed:'Nothing to enter: Aurora uses the posts in your own home feed, scrolling it for you, up to the discovery limit.',users:'Separate usernames with commas or new lines.',followers:'One username. Loads available accounts from the follower dialog up to the discovery limit.',following:'One username. Loads available accounts from the following dialog up to the discovery limit.',commenters:'Paste an Instagram post URL. Reads who commented, without the owner of the post.',likers:'Paste an Instagram post URL. Discovers accounts from the visible likes dialog.',hashtag:'Enter one #hashtag, its /explore/tags/ URL, or Instagram hashtag search URL.',location:'Paste a specific place URL or numeric location ID. Country/city directories do not contain posts.',posts:'Paste post or reel URLs, separated by commas or new lines.'};
 function settings(){return Object.fromEntries(fields.map(k=>[k,$(k).type==='checkbox'?$(k).checked:$(k).value]));}
 let licenseOk=true,jobActive=false;const canRun=()=>licenseOk||$('dry').checked,refreshStart=()=>{$('start').disabled=jobActive||!canRun();};
 function notice(s){$('notice').textContent=s;}
@@ -23,6 +23,7 @@ function updateForm(){
  if($('locLink'))$('locLink').hidden=unfollow||mode!=='location';
  document.querySelector('label[for="target"]').textContent=unfollow?'Usernames to unfollow':'Target';
  document.querySelector('label[for="perUser"]').textContent=action==='comment'?'Posts to comment on per profile':'Posts to like per profile';
+ $('wordsRow').hidden=unfollow||mode!=='commenters';for(const k of ['skipPrivate','skipNoPhoto','skipNoPosts'])$(k).closest('label').hidden=unfollow;$('maxFollowersRow').hidden=$('filterHint').hidden=unfollow;
  paintMode();
  {const isFeed=mode==='feed';$('target').disabled=isFeed;$('target').required=!isFeed;document.querySelector('label[for="target"]').textContent=unfollow?'Usernames to unfollow':isFeed?'Source':'Target';}
  $('target').placeholder=({feed:'Not needed — Aurora uses your home feed',location:'https://www.instagram.com/explore/locations/123/place/',hashtag:'#travel or a hashtag URL',posts:'Post or reel URLs',commenters:'A post URL',likers:'A post URL'})[mode]||'@username, one or more usernames';
@@ -123,7 +124,7 @@ function paintSummary(){
  const tag=document.createElement('b');tag.textContent=dry?'PREVIEW':'LIVE';
  el.append(tag,' · '+ACTION_NAMES[action]+' '+(n?(mode==='feed'?'your home feed':n+' target'+(n===1?'':'s')):'—  add a target to begin')+(n&&perTarget&&!discover?' · up to '+perUser+' each':'')+(n&&discover?' · up to '+limit+' actions':'')+' · every ~'+delay+'s'+(eta?' · '+eta:''));
  $('paceSum').textContent=(perTarget&&!discover?perUser+' per target · ':'')+'limit '+limit+' · every '+delay+'s · cap '+(cap>0?cap:'off');
- const ex=$('exclude').value.split(/[,\n]+/).map(s=>s.trim()).filter(Boolean).length;$('advSum').textContent=ex?'excluding '+ex:'none set';
+ const ex=$('exclude').value.split(/[,\n]+/).map(s=>s.trim()).filter(Boolean).length;{const on=['skipPrivate','skipNoPhoto','skipNoPosts','videos'].filter(k=>$(k).checked).length+(Number($('maxFollowers').value)>0);$('advSum').textContent=[on?on+' filter'+(on===1?'':'s'):'',ex?'excluding '+ex:''].filter(Boolean).join(' · ')||'none set';}
 }
 {const base=updateForm;updateForm=function(){base();paintSummary();};}
 {const base=paintMode;paintMode=function(){base();paintSummary();};}

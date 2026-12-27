@@ -57,7 +57,7 @@ async function finish(job){
  await save(job);await log(job.message);await dlog('info','Task finished: '+job.message);await chrome.alarms.clear('step');await notify('Aurora finished ✓',job.message);
 }
 // Send a step to the task tab; if the content script is missing (extension reloaded, tab opened earlier), attach it once and retry.
-const PAGE_FILES=['words.js','selectors.js','dom.js','comments.js','content.js'];
+const PAGE_FILES=['words.js','selectors.js','dom.js','comments.js','facts.js','content.js'];
 async function sendStep(job,step){
  const msg={action:'step',step,config:step.act?{...job.config,action:step.act,...(step.comment?{comment:step.comment,commentMany:false}:{})}:job.config,jobId:job.id};
  try{return await chrome.tabs.sendMessage(job.tabId,msg);}
@@ -67,6 +67,8 @@ async function sendStep(job,step){
   catch(err2){throw Error('Instagram content script is unavailable. Refresh the task tab and resume.'+(err2?.message?' ('+String(err2.message).slice(0,120)+')':''));}
  }
 }
+// The never touch list: friends, customers and competitors. Read fresh for every step, so a name added now counts at once.
+async function neverNames(){const {neverList={}}=await chrome.storage.local.get('neverList'),names=new Set();for(const t of Object.values(neverList))for(const x of String(t||'').split(/[\s,]+/).filter(Boolean)){try{names.add(AuroraEngine.profile(x));}catch{}}return [...names];}
 async function tick(){
  if(busy)return;busy=true;
  try{
@@ -76,7 +78,7 @@ async function tick(){
   if(job.config.dry===false){const lic=await AuroraLicense.check();if(!lic.allowed)throw Error('License: '+lic.message);}
   if(job.inFlight)throw Error('The last action was interrupted and its outcome is unknown. Check Instagram manually, stop this task, and create a new task for remaining targets.');
   if(Date.now()<(job.nextAt||0)){await schedule(job);return;}
-  const step=job.queue[0];let tab;try{tab=await chrome.tabs.get(job.tabId);}catch{throw Error('The task tab was closed. Resume to open a new tab.');}
+  job.config.never=await neverNames();const step=job.queue[0];let tab;try{tab=await chrome.tabs.get(job.tabId);}catch{throw Error('The task tab was closed. Resume to open a new tab.');}
   if(tab.status!=='complete'){job.nextAt=Date.now()+2000;await save(job);await schedule(job);return;}
   if(AuroraSelectors.pageKey(tab.url)!==AuroraSelectors.pageKey(step.url)){
    if(job.navigation?.target===step.url&&job.navigation.attempts>=2)throw Error('Instagram redirected away from this target. Check the task tab and resume; Aurora stopped retrying the URL.');
@@ -128,8 +130,9 @@ async function taskTab(url,own){
  return chrome.tabs.create({url});
 }
 // Opens a page in the task tab, waits for it and asks the page script something (attaching the script once if it is missing).
+let askedTab=null;
 async function askPage(url,msg,own){
- const tab=await taskTab(url,own);
+ const tab=await taskTab(url,own);askedTab=tab.id;
  for(let i=0;i<50;i++){await new Promise(r=>setTimeout(r,500));const t=await chrome.tabs.get(tab.id);if(t.status==='complete'&&t.url?.startsWith(base))break;}
  await new Promise(r=>setTimeout(r,1500));const ask=()=>chrome.tabs.sendMessage(tab.id,msg);
  try{return await ask();}catch{await chrome.scripting.executeScript({target:{tabId:tab.id},files:PAGE_FILES});return ask();}
@@ -147,6 +150,44 @@ async function healthCheck(dash){
   await put({state:'done',rows});
  }catch(e){await dlog('error','Instagram check failed: '+e.message);await put({state:'done',rows:[...rows,{name:'Instagram page',ok:false,detail:e.message}]});}
  finally{try{if(dash?.id){await chrome.tabs.update(dash.id,{active:true});await chrome.windows.update(dash.windowId,{focused:true});}}catch{}}
+}
+// Reply helper, best posts and unfollow helper: open the person's own pages one by one, and read them. Nothing is liked, written, sent or unfollowed.
+let reading=false,stopReading=false;const LIST_MAX=3000;
+async function ownPages(kind,count,dash){
+ reading=true;stopReading=false;const own=TESTER&&dash?.url?.startsWith(base)?dash.id:null,put=o=>chrome.storage.local.set({own:{kind,time:Date.now(),...o}}),rest=(a,b)=>new Promise(r=>setTimeout(r,a+Math.random()*(b-a)));
+ try{
+  const ask=async(url,what,x={})=>{
+   if(stopReading)throw Error('Stopped.');const msg={action:'readOwn',what,url,...x},r=x.more?await chrome.tabs.sendMessage(askedTab,msg):await askPage(url,msg,own);
+   if(stopReading)throw Error('Stopped.');if(!r||r.error)throw Error(r?.error||'No answer from the page.');return r;};
+  await put({state:'running',text:'Looking up your account…'});const {me}=await ask(base,'me'),home=base+me+'/';
+  if(kind==='back'){
+   const read=async source=>{
+    let r=await ask(home,'list',{me,source,max:LIST_MAX});for(let i=0;!r.end&&i<200;i++){await put({state:'running',text:`Reading your ${source}: ${r.names.length}${r.total!=null?' of '+r.total:''}…`});r=await ask(home,'list',{me,source,max:LIST_MAX,more:true});}
+    // Saying "does not follow you" about somebody is only fair when the list was read to its end. A few closed accounts are always counted but not shown.
+    const n=r.names.length;if(r.total==null)throw Error(`Instagram did not say how many ${source} you have, so Aurora cannot tell whether the list is complete.`);
+    if(n>=LIST_MAX&&r.total>n)throw Error(`You have more than ${LIST_MAX} ${source}. That is too many to read safely, so Aurora shows no names.`);
+    if(r.total-n>Math.max(2,r.total*.05))throw Error(`Instagram showed only ${n} of your ${r.total} ${source}. With an incomplete list Aurora could name people who do follow you, so it shows no names. Try again later.`);return r;};
+   const followers=await read('followers');await rest(2000,4000);const following=await read('following'),fans=new Set(followers.names),names=following.names.filter(n=>!fans.has(n));
+   await chrome.storage.local.set({back:{time:Date.now(),me,followers:followers.total,following:following.total,missing:Math.max(0,followers.total-followers.names.length),names}});
+   const text=`You follow ${following.names.length} accounts; ${names.length} of them do not follow you back.`;await put({state:'done',text});await dlog('info','Unfollow helper: '+text);return;
+  }
+  await put({state:'running',text:'Reading your posts…'});const {posts}=await ask(home,'grid',{max:Math.max(12,count+3)});
+  if(!posts.length){await put({state:'done',text:'No posts were found on your profile.'});if(kind==='report')await chrome.storage.local.set({report:{time:Date.now(),me,rows:[]}});return;}
+  const pick=[...posts].sort((a,b)=>(b.time||0)-(a.time||0)).slice(0,count),rows=[];let fresh=0,unread=0;
+  for(const [i,v] of pick.entries()){
+   await put({state:'running',text:`Post ${i+1} of ${pick.length}…`});if(i)await rest(1500,3500);
+   const r=await ask(v.url,'post',{me,max:kind==='replies'?40:0});rows.push(r.post);if(r.unread)unread++;
+   if(kind==='replies'){
+    const {inbox={}}=await chrome.storage.local.get('inbox');
+    for(const x of r.list){const id=v.url.split('/')[4]+'|'+x.user+'|'+x.text.slice(0,200);if(inbox[id])continue;inbox[id]={user:x.user,text:x.text.slice(0,500),url:v.url,link:x.url.startsWith(base)?x.url:v.url,post:r.post.text.slice(0,70),t:Date.now()};fresh++;}
+    await chrome.storage.local.set({inbox:Object.fromEntries(Object.entries(inbox).sort((a,b)=>a[1].t-b[1].t).slice(-1500))});
+   }
+  }
+  if(kind==='report')await chrome.storage.local.set({report:{time:Date.now(),me,rows}});
+  const blind=rows.filter(r=>r.likes==null).length,text=kind==='replies'?`${fresh} new comment${fresh===1?'':'s'} on ${pick.length} post${pick.length===1?'':'s'}.${unread?` The comments of ${unread} could not be opened.`:''}`:`${rows.length} posts read.${blind?` ${blind} did not show the number of likes.`:''}`;
+  await put({state:'done',text});await dlog('info',(kind==='replies'?'Reply helper: ':'Best posts: ')+text);
+ }catch(e){const k=AuroraGuard.alarm(e.message);if(k)await AuroraGuard.hold(k);await dlog(e.message==='Stopped.'?'info':'error','Reading your own pages ended: '+e.message);await put({state:'done',text:e.message,bad:e.message!=='Stopped.'});}
+ finally{reading=false;try{if(dash?.id){await chrome.tabs.update(dash.id,{active:true});await chrome.windows.update(dash.windowId,{focused:true});}}catch{}}
 }
 async function resumeTask(){
  const {job}=await chrome.storage.local.get('job');if(!job)throw Error('Create a task first.');
@@ -170,21 +211,23 @@ async function skipTarget(){
 chrome.runtime.onMessage.addListener((m,s,respond)=>{
  const ownPage=[chrome.runtime.getURL('dashboard.html'),chrome.runtime.getURL('popup.html')].includes(s.url?.split(/[?#]/)[0]);
  const panel=s.tab&&s.url?.startsWith(base)&&['openStudio','previewProfile','pause','resume','stop','skipTarget'].includes(m.action);
- const tester=TESTER&&s.id===chrome.runtime.id&&!!s.tab&&!!s.url?.startsWith(base)&&/^tester:(start|health|pause|resume|stop|skipTarget)$/.test(m.action);if(tester)m={...m,action:m.action.slice(7)};
+ const tester=TESTER&&s.id===chrome.runtime.id&&!!s.tab&&!!s.url?.startsWith(base)&&/^tester:(start|health|own|ownStop|pause|resume|stop|skipTarget)$/.test(m.action);if(tester)m={...m,action:m.action.slice(7)};
  if(s.id!==chrome.runtime.id||(!ownPage&&!panel&&!tester)){respond({ok:false,error:'Dashboard commands only.'});return;}
  (async()=>{
   if(m.action==='openStudio'){await chrome.tabs.create({url:chrome.runtime.getURL('dashboard.html')});return{ok:true};}
   if(m.action==='previewProfile')m={action:'start',config:{action:'like',mode:'users',target:m.target,perUser:3,limit:3,scanLimit:3,delay:20,maxAge:0,dailyCap:0,exclude:'',dry:true,videos:false}};
-  if(m.action==='health'){const {job}=await chrome.storage.local.get('job');if(['running','paused'].includes(job?.status))throw Error('Stop or finish the current task first: this uses the Instagram tab.');if(busy)throw Error('A step is finishing. Try again shortly.');healthCheck(s.tab);return{ok:true,started:true};}
+  if(m.action==='health'){const {job}=await chrome.storage.local.get('job');if(['running','paused'].includes(job?.status))throw Error('Stop or finish the current task first: this uses the Instagram tab.');if(busy||reading)throw Error('Aurora is still using the Instagram tab. Try again shortly.');healthCheck(s.tab);return{ok:true,started:true};}
+  if(m.action==='own'){const {job}=await chrome.storage.local.get('job');if(['running','paused'].includes(job?.status))throw Error('Stop or finish the current task first: this uses the Instagram tab.');if(busy||reading)throw Error('Aurora is still using the Instagram tab. Try again shortly.');if(!['replies','report','back'].includes(m.kind))throw Error('Unknown request.');ownPages(m.kind,Math.max(1,Math.min(30,Math.round(Number(m.count))||5)),s.tab);return{ok:true,message:'Started. Aurora only reads.'};}
+  if(m.action==='ownStop'){stopReading=true;return{ok:true,message:'Stopping…'};}
   if(m.action==='save'){await chrome.storage.local.set({config:m.config});return{ok:true};}
   if(m.action==='start'||m.action==='approve'){
    const live=m.action==='approve'||m.config?.dry===false;
    if(TESTER&&live)throw Error(LIVE_OFF);
    if(live){await AuroraGuard.check();const lic=await AuroraLicense.check();if(!lic.allowed)throw Error(lic.message);}
-   if(busy)throw Error('A step is finishing. Try again shortly.');const old=(await chrome.storage.local.get('job')).job;if(['running','paused'].includes(old?.status))throw Error('Stop the current task first.');
+   if(busy)throw Error('A step is finishing. Try again shortly.');if(reading)throw Error('Aurora is reading your own pages. Wait until it is done, or stop it first.');const old=(await chrome.storage.local.get('job')).job;if(['running','paused'].includes(old?.status))throw Error('Stop the current task first.');
    let config,queue;
-   if(m.action==='approve'){if(old?.id!==m.jobId)throw Error('This list is from an older preview. Run the preview again.');({config,queue}=AuroraGuard.approve(old,m.picks));}
-   else{config=AuroraEngine.config(m.config);queue=AuroraEngine.initial(config);if(!queue.length)throw Error('All targets are excluded.');await chrome.storage.local.set({config:m.config});}
+   if(m.action==='approve'){if(old?.id!==m.jobId)throw Error('This list is from an older preview. Run the preview again.');({config,queue}=AuroraGuard.approve(old,m.picks));const never=await neverNames();queue=queue.filter(q=>!never.includes(q.username));if(!queue.length)throw Error('Every ticked line is on your never touch list.');config.never=never;config.limit=queue.length;}
+   else{config=AuroraEngine.config({...m.config,never:await neverNames()});queue=AuroraEngine.initial(config);if(!queue.length)throw Error('All targets are excluded or on your never touch list.');await chrome.storage.local.set({config:m.config});}
    const tab=await taskTab(queue[0].url,tester?s.tab.id:null);
    const job={version:2,id:crypto.randomUUID(),config,queue,total:queue.length,finished:[],tabId:tab.id,status:'running',startedAt:Date.now(),counts:{like:0,follow:0,unfollow:0,comment:0},done:0,liked:0,previewed:0,skipped:0,seen:[],seenUsers:[],nextAt:Date.now()+2000,message:`${config.dry?'Preview':'Live'} ${config.action==='followlike'?'follow + like':config.action} task started. Waiting for Instagram.`};
    await save(job);await log(job.message);await dlog('info',job.message,{action:config.action,mode:config.mode,target:String(config.target||'').slice(0,200),limit:config.limit,perUser:config.perUser,scanLimit:config.scanLimit,delay:config.delay,dailyCap:config.dailyCap,preview:config.dry,steps:queue.length});await schedule(job);return{ok:true,message:job.message};
