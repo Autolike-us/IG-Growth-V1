@@ -66,7 +66,7 @@ globalThis.AuroraDOM={
   return(who?'@'+who+'’s post':'post')+(said?' “'+said.slice(0,70)+(said.length>70?'…':'')+'”':', no caption found')+(AuroraSelectors.postURL(location.href)?' ('+id+')':'');
  },
  // "Sponsored" (or "Ad") in the header of a home feed post.
- isAd(article){return !!article&&[...article.querySelectorAll('span,a,div')].some(e=>!e.childElementCount&&this.visible(e)&&/^(sponsored|ad|publicidad|patrocinado)$/i.test((e.textContent||'').trim())&&!e.closest('h1,ul')&&e.getBoundingClientRect().top-article.getBoundingClientRect().top<130);},
+ isAd(article){return !!article&&[...article.querySelectorAll('span,a,div')].some(e=>!e.childElementCount&&this.visible(e)&&/^(sponsored|ad|publicidad|anuncio|patrocinado)$/i.test((e.textContent||'').trim())&&!e.closest('h1,ul')&&e.getBoundingClientRect().top-article.getBoundingClientRect().top<130);},
  commentRows(root){
   const rows=[];if(!root)return rows;
   for(const a of root.querySelectorAll('a[href*="/c/"]')){

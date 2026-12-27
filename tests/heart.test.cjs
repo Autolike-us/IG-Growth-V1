@@ -11,4 +11,5 @@ const EN={like:'Like',comment:'Comment',share:'Share',save:'Save',reply:'Reply'}
   for(const l of liked){const x=await look(post(l,w));check(`${n}: “${l}” means already liked`,x?.post&&!x.comments&&x.liked);}
   for(const link of[true,false])check(`${n}: an unknown name for the liked heart gives no bar at all`+(link?'':', also with one comment without a link'),await look(post('Quitar corazón',w,link))===null);
  }
+ for(const w of['Sponsored','Publicidad','Anuncio'])check('an ad marked “'+w+'” is seen as an ad',await p.evaluate(w=>{document.body.innerHTML='<article style="height:300px"><header><a href="/shop/">shop</a> <span>'+w+'</span></header></article>';return AuroraDOM.isAd(document.querySelector('article'));},w));
  console.log('\n'+passed+' heart checks passed');}finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1);});
