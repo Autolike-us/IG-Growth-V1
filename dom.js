@@ -10,13 +10,15 @@ globalThis.AuroraDOM={
  // Reel pages and post popups often have no <article> or <main>; fall back to a dialog or the page body when a post action bar is on screen. A profile page is always read as a whole.
  scope(){const main=document.querySelector('main');if(main&&AuroraSelectors.profileName(location.href))return main;return this.article()||main||[...document.querySelectorAll('[role="dialog"]')].find(d=>this.visible(d)&&this.bar(d))||(this.bar(document.body)?document.body:null);},
  HEART:AuroraWords.svg('Like','Unlike'),
+ hasComments(e){return !!e.querySelector('a[href*="/c/"]')||[...e.querySelectorAll('button,[role="button"]')].some(b=>this.W.en(b.textContent)==='Reply');},
  bar(root){
   if(!root)return null;
   const comment=[...root.querySelectorAll(this.W.svg('Comment'))].find(this.visible);
-  for(let e=comment?.parentElement;e&&e!==root;e=e.parentElement){if(e.querySelector(this.HEART))return e;}
+  // The nearest box with a heart is the post's own bar. If it also holds comments, the post's heart has a name that is not known here (for example "liked" in another wording): then there is no bar, never a comment's heart.
+  for(let e=comment?.parentElement;e&&e!==root;e=e.parentElement){const h=e.querySelectorAll(this.HEART).length;if(!h)continue;if(h===1&&!this.hasComments(e))return e;break;}
   // Comments switched off: there is no Comment button. Start from Share or Save, and accept only a small area with exactly one heart, so a comment's heart is never taken for the post's.
   for(const v of [...root.querySelectorAll(this.W.svg('Share','Save','Remove','Repost'))].filter(this.visible)){
-   let e=v.parentElement;for(let n=0;e&&e!==root&&n<8;n++,e=e.parentElement){const h=e.querySelectorAll(this.HEART).length;if(h===1&&!e.querySelector('a[href*="/c/"]'))return e;if(h>1)break;}
+   let e=v.parentElement;for(let n=0;e&&e!==root&&n<8;n++,e=e.parentElement){const h=e.querySelectorAll(this.HEART).length;if(h===1&&!this.hasComments(e))return e;if(h>1)break;}
   }
   return null;
  },

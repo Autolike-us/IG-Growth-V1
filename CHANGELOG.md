@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 — Only the post's own heart
+- If Instagram gives the heart of a liked post a name that Aurora does not know, the post is skipped. Before, a comment's heart could be taken for it.
+- The skipped number now also counts posts passed over inside a profile, such as the ones you already like.
+
 ## 1.3.0 — Safer to go live
 - **Approve before going live.** After a preview, untick what you do not want, change a comment if needed, and press "Do these". Only those lines are done.
 - **Slow start**, on by default: 10 live actions a day in week 1, then 15, 20 and 25.

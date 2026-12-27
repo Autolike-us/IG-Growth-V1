@@ -44,7 +44,7 @@ if(!part){execFileSync('node',[path.join(ROOT,'scripts/package.cjs'),'--tester']
    check('the panel shows the version',(await el('ver').innerText())===v);await el('startTask').click();await until(/REFUSED/);check('an empty target is refused with a reason',true);
    const {t,r}=await run({action:'like',mode:'users',target:'nasa',perUser:3,limit:3});
    check('like preview: 3 posts, the liked one left out, each named: '+r.split('\n').pop(),/COMPLETED/.test(t)&&/would like 3 posts on @nasa \(1 already liked skipped\): “Caption of AAA” \(AAA\), “Caption of CCC” \(CCC\), no caption found \(DDD\)/.test(r));
-   check('no button was pressed on the page',await pg.evaluate(()=>!window.pressed));check('the form is remembered',await el('target').inputValue()==='nasa');
+   check('the skipped number counts the liked post',/SKIPPED: 1/.test(t)&&/3 previewed, 1 skipped/.test(t));check('no button was pressed on the page',await pg.evaluate(()=>!window.pressed));check('the form is remembered',await el('target').inputValue()==='nasa');
    await el('refresh').click();await pg.waitForTimeout(300);check('the debug report is filled',/Aurora debug report/.test(await el('report').inputValue()));
    await el('check').click();check('Check this page works',/Signed in: ✓/.test(await el('report').inputValue()));await el('labels').click();check('button names are listed',/svg: Like|button: Follow/.test(await el('report').inputValue()));
   }

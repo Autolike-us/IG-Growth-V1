@@ -87,6 +87,7 @@
   if(c.maxAge){const time=postDate(root);if(!time)throw Error('Cannot determine the post date with the age filter enabled.');if(Date.now()-Date.parse(time.dateTime)>c.maxAge*86400000)return {message:'Skipped: older than your age filter.'};}
   if(c.action==='like'){
    const bar=await until(()=>D.bar(root),id);T('action bar',!!bar);
+   if(!bar)T('Heart not recognised. Icons here:',[...new Set([...root.querySelectorAll('svg[aria-label]')].map(e=>e.getAttribute('aria-label').slice(0,30)))].slice(0,20).join(' | '));
    if(!bar&&author&&root.querySelector(W.svg('Share','Save')))return {message:'Skipped: this post shows no Like button that Aurora can be sure of.'};
    if(!bar)throw Error('Cannot identify post action bar. Comment likes were not clicked.');
    if(bar.querySelector(W.svg('Unlike')))return {message:'Skipped: post already liked.'};
@@ -165,7 +166,7 @@
   T('walk','@'+name,'tiles',gridTiles().length,'max',max);await progress(id,0,'@'+name+': opening the first post…');
   tile.scrollIntoView({block:'center',behavior:'instant'});await think(700,1500);await active(id);tile.click();
   if(!await until(()=>S.postURL(location.href)&&postRoot(),id,15000))throw Error('The first post did not open. Check the task tab and resume.');
-  let acted=0,lastSkip='',skippedLiked=0;const about=[],items=[];const visited=new Set();
+  let acted=0,lastSkip='',skippedLiked=0,passed=0;const about=[],items=[];const visited=new Set();
   try{
    for(let i=0;i<c.perUser*4+6&&acted<max;i++){
     await active(id);
@@ -174,7 +175,7 @@
     const root=postRoot();if(!root)throw Error('Lost the open post. Check the task tab and resume.');
     T('walk post',key);await progress(id,acted,'@'+name+': post '+(visited.size)+' — '+(c.dry?'checking':c.action==='comment'?'commenting':'liking')+'…',0,visited.size,max);
     const r=await postAction(c,id,root,actor);
-    if(r.performed||r.preview){acted++;if(r.items)items.push(...r.items);if(r.about)about.push(r.about.replace(/^@\S+’s post,? /,''));}else{lastSkip=String(r.message||'').replace(/^Skipped:\s*/,'');if(/already liked/i.test(lastSkip))skippedLiked++;}
+    if(r.performed||r.preview){acted++;if(r.items)items.push(...r.items);if(r.about)about.push(r.about.replace(/^@\S+’s post,? /,''));}else{passed++;lastSkip=String(r.message||'').replace(/^Skipped:\s*/,'');if(/already liked/i.test(lastSkip))skippedLiked++;}
     await progress(id,acted,'@'+name+': post '+visited.size+' '+(r.performed?'done ✓':r.preview?'checked':'skipped ('+lastSkip+')')+' · '+acted+'/'+max+' on this profile'+'',0,visited.size,max);
     if(acted>=max)break;
     // pace only after a real action; skipped posts move on quickly
@@ -199,9 +200,9 @@
     await think(700,1500);
    }
   }finally{try{await closePost(profileKey);}catch{}}
-  if(!acted)return {message:`Skipped @${name}: ${lastSkip||'nothing eligible'}.`};
+  if(!acted)return {skipped:passed,message:`Skipped @${name}: ${lastSkip||'nothing eligible'}.`};
   const extra=skippedLiked?` (${skippedLiked} already liked skipped)`:'';
-  return c.dry?{preview:true,count:acted,items,message:`Preview: would ${c.action==='comment'?'comment on':'like'} ${acted} post${acted===1?'':'s'} on @${name}${extra}${about.length?': '+about.slice(0,10).join(', '):''}. ${c.action==='comment'?(c.commentMany?'Comments are picked at random. ':'Comment: “'+c.comment+'”. '):''}Nothing changed.`}:{performed:true,count:acted,message:`${verb[0].toUpperCase()+verb.slice(1)} ${acted} post${acted===1?'':'s'} on @${name}${extra}.`};
+  return c.dry?{preview:true,count:acted,skipped:passed,items,message:`Preview: would ${c.action==='comment'?'comment on':'like'} ${acted} post${acted===1?'':'s'} on @${name}${extra}${about.length?': '+about.slice(0,10).join(', '):''}. ${c.action==='comment'?(c.commentMany?'Comments are picked at random. ':'Comment: “'+c.comment+'”. '):''}Nothing changed.`}:{performed:true,count:acted,skipped:passed,message:`${verb[0].toUpperCase()+verb.slice(1)} ${acted} post${acted===1?'':'s'} on @${name}${extra}.`};
  }
  async function step(s,c,id){
   await active(id);
