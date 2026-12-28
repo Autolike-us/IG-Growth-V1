@@ -1,9 +1,9 @@
-# Aurora 2.4.0
+# Aurora Instagram Studio 1.4.1
 
 ## Update
 1. Stop the old Aurora task.
 2. Extract this ZIP. Copy ALL files from aurora-ig into your original unpacked extension folder, replacing existing files. This preserves history/settings.
-3. Open chrome://extensions, click Reload, verify version 2.0.0.
+3. Open chrome://extensions, click Reload, verify version 1.4.1.
 4. Refresh Instagram tabs. Stop any old-version task and create a new one.
 5. Floating Aurora button > Open full studio > choose Action and Find targets from.
 6. Begin with Preview only and an action limit of 1. Preview never likes, follows, unfollows, or types/posts comments.
@@ -32,6 +32,15 @@ One action per task. Post age/video filters apply to post likes/comments. Posts 
   Use Find a location to browse country, city, then a particular place. Directory URLs and plain place names are not post-feed targets.
 - Direct posts: post/reel URLs separated by commas/whitespace. Both /p/ID/ and /username/p/ID/ work.
 
+## Filters, never touch, reports
+
+- **Advanced**: skip private accounts, accounts without a photo or posts, and accounts above a number of followers. They apply to follows and to profiles you work on, not to the owners of posts from a hashtag, place, feed or direct links. A value that cannot be read counts as a reason to skip.
+- **Never touch**: friends, customers and competitors that every task leaves alone.
+- **Unfollow helper**: up to 3,000 followers and 3,000 following. It needs the whole list (at most 5% missing) before it shows a name.
+- **Reply helper**: simple rules and your own saved answers, no AI. It never sends, and it cannot see whether you already answered.
+- **My posts**: up to 30 of your newest posts with likes and comments. If you hide like counts, likes may stay empty.
+- **Activity history**: every real action since 1.4.0 with date, account, comment and result, as a table and a CSV file.
+
 ## Pacing, caps and limits
 
 - The **first action starts quickly**: reading a profile, or skipping a post where nothing was sent, is followed by only a short natural pause (4–9 seconds).
@@ -40,9 +49,17 @@ One action per task. Post age/video filters apply to post likes/comments. Posts 
 - Private, empty or unavailable profiles are skipped automatically; load-type errors (page still rendering) are retried up to 3 times before pausing. Nothing that could have sent a click is ever retried.
 - History keeps the most recent 5,000 entries (use **Clear history**). Old like/follow receipts are dropped after 90 days; comment receipts are kept so a comment is never sent twice.
 
-## Captcha and verification
+## Warnings, captchas and security checks
 
-If a captcha appears, Aurora pauses, brings the task tab to the front, shows a desktop notification and waits for you. **Solve the captcha in that tab**: Aurora notices it is gone and continues by itself (you can also press **Resume**). Identity checks ("Confirm it's you") and "slow down / try again later" warnings pause the task too, but those do not continue automatically: handle them, wait a while if asked, then press **Resume**.
+If Instagram shows a captcha, asks you to verify it is you, or says "try again later", Aurora **stops** the task, shows you the tab and keeps live tasks off for 24 hours. Preview still works. Solve or read the message yourself. If all is well, press **I checked Instagram, allow live tasks** in the studio.
+
+## Slow start and the daily limit
+
+Slow start is on by default: at most 10 live actions a day in week 1, then 15, 20 and 25. After that only your own daily limit counts (30 unless you change it). Previews are not counted.
+
+## Approve before going live
+
+After a preview the studio lists what Aurora would do. Untick what you do not want, change a comment if you like, then press **Do these** twice. Only the ticked lines are done.
 
 ## Human-like typing and pace
 
@@ -57,7 +74,11 @@ Open the studio and choose **Debug log**. Aurora keeps a rolling record (last 1,
 
 ## Page check (when something stops working)
 
-On any Instagram tab open the floating **✦ Aurora** panel and press **Check page**. It lists what Aurora can see (signed in, English interface, action bar, like heart, author, profile header, follower popup, any warning) and copies the report to your clipboard. It contains counts and ✓/✗ only: no usernames or links.
+On any Instagram tab open the floating **✦ Aurora** panel and press **Check page**. It lists what Aurora can see (signed in, language, action bar, like heart, author, profile header, follower popup, any warning) and copies the report to your clipboard. It contains counts and ✓/✗ only: no usernames or links.
+
+## Check Instagram
+
+**Check Instagram** in the studio menu opens your feed, one profile and one post and says which parts Aurora still recognises. It clicks nothing.
 
 ## Build a package
 
@@ -69,5 +90,5 @@ Live Instagram inspection verified hashtag redirects, location post links, likes
 This ZIP has not yet been tested end to end as an installed extension. Start with a one-target preview, then one live action you intend to perform.
 
 ## Limits
-Use Instagram in English, signed in, with the task tab open. Discovery uses rendered website content with bounded scrolling; it cannot guarantee all posts/accounts or access hidden content. Instagram changes can break selectors. Tasks pause on errors, sign-in/verification requests and detected restrictions. A click already sent may finish after pause/stop.
+Use Instagram in English (Spanish is new: preview first and read the results), signed in, with the task tab open. Discovery uses rendered website content with bounded scrolling; it cannot guarantee all posts/accounts or access hidden content. Instagram changes can break selectors. Tasks pause on errors, sign-in/verification requests and detected restrictions. A click already sent may finish after pause/stop.
 All extension data stays in local storage. No passwords/cookies are collected. No subscription/license checks, analytics or external servers. Existing extension permissions are unchanged.

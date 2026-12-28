@@ -1,9 +1,9 @@
 {
   "name": "aurora-instagram-studio",
-  "version": "1.2.4",
+  "version": "1.4.1",
   "private": true,
   "scripts": {
-    "test": "node tests/planning.test.cjs && node tests/worker.test.cjs && node tests/report.test.cjs && node tests/license.test.cjs && node tests/support_links.test.cjs",
+    "test": "node tests/planning.test.cjs && node tests/facts.test.cjs && node tests/worker.test.cjs && node tests/report.test.cjs && node tests/license.test.cjs && node tests/support_links.test.cjs",
     "test:feed": "node tests/feed.test.cjs",
     "test:walk": "node tests/walk.test.cjs",
     "test:ui": "node tests/ui.test.cjs",
@@ -11,6 +11,10 @@
     "test:popup": "node tests/popup.test.cjs",
     "test:today": "node tests/today.test.cjs",
     "package": "node scripts/package.cjs",
+    "test:tester": "node tests/tester_build.test.cjs",
+    "test:new": "node tests/newparts.test.cjs",
+    "test:live": "node tests/live.test.cjs",
+    "package:tester": "node scripts/package.cjs --tester",
     "package:dev": "node scripts/package.cjs --dev",
     "test:license-ui": "node tests/license_ui.test.cjs"
   }

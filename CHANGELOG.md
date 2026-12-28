@@ -1,5 +1,57 @@
 # Changelog
 
+## 1.4.1 — Says why
+- When posts of a profile are skipped, the line says how many and why, for example “skipped: 1 older than 7 days”.
+- A list of people says how many were left out because they are on your never touch list.
+- Comment words match whole words and their plural: “the” no longer finds “then”, “price” still finds “prices”.
+- Dates follow your computer's clock.
+
+## 1.4.0 — Choose better, answer more
+- **Never touch**: a list of friends, customers and competitors that every task skips. It is read again before every step and when you approve a preview. A post whose owner cannot be read is skipped while the list is in use.
+- **Unfollow helper**: reads your followers and following lists and shows who does not follow you back. You tick the names; they go through the normal preview and approval. If Instagram does not show a whole list, no names are shown.
+- **Reply helper**: reads new comments on your own newest posts and suggests an answer in English or Spanish. You approve each one: Aurora copies it and opens the comment, you send it.
+- **Account filters**: skip private accounts, accounts without a photo or posts, and accounts with more followers than you choose. What cannot be read is skipped, with the reason.
+- **Old posts**: a post whose date cannot be read is skipped. Before, it stopped the task.
+- **Commenters**: the preview shows what each person wrote, you are left out yourself, and you can ask only for people who used certain words.
+- A preview says when an account is private, because a follow is then a request.
+- **What Aurora really did**: every real action with date, account, comment and result, and a CSV download.
+- **My posts**: your newest posts by likes and comments, with a CSV download.
+
+## 1.3.2 — Final
+- A preview names every post, not only the first 10.
+
+## 1.3.1 — Only the post's own heart
+- If Instagram gives the heart of a liked post a name that Aurora does not know, the post is skipped. Before, a comment's heart could be taken for it.
+- The skipped number now also counts posts passed over inside a profile, such as the ones you already like.
+
+## 1.3.0 — Safer to go live
+- **Approve before going live.** After a preview, untick what you do not want, change a comment if needed, and press "Do these". Only those lines are done.
+- **Slow start**, on by default: 10 live actions a day in week 1, then 15, 20 and 25.
+- **Full stop on a warning.** A captcha, a security check or "try again later" now ends the task and keeps live tasks off for 24 hours. Aurora no longer goes on by itself after a captcha.
+- **Check Instagram** in the menu shows which parts of Instagram Aurora still recognises.
+- **Start here** guide in English and Spanish, and a notice about the risk to your account before the first live task.
+- **Instagram in Spanish** (new): Aurora knows the Spanish button names. Preview first and read the results.
+- Fixed: actions done in a profile run that broke off half-way were missing from the daily count.
+
+## 1.2.7 — The right owner and the real caption
+- Fixed: on a photo with tagged people, Aurora could take a tagged person for the owner of the post. This also decides which posts your exclusion list skips.
+- Fixed: previews show the caption in both ways Instagram shows a post, and say "no caption found" when there is none.
+- "Different comment on each post" says that comments are picked at random.
+
+## 1.2.6 — Works next to other Instagram extensions
+- Fixed: a downloader extension that adds hidden boxes to Instagram made Aurora miss the Follow button and the followers list. Hidden boxes are now ignored.
+- Fixed: the list of likers was reported as empty because Instagram swaps the window while it loads.
+- Posts with comments switched off no longer stop a task: Aurora finds the Like button another way, or skips the post.
+- Previews show the real caption instead of a date, a place or a Facebook notice, and which comment goes on which post.
+- The owner of a post is no longer counted as one of its commenters.
+- The daily limit is on by default (30; 0 = off). If Instagram restricts the account, live tasks stay off for 24 hours, or until you say you checked.
+- The debug report says where Resume was pressed.
+
+## 1.2.5 — See which post it is
+- Previews name the post: whose it is, how its caption starts and its short code.
+- One more look right before the Like click: if the post already has your like, nothing is pressed.
+- Ads are left out of the home feed, and the result says how many.
+
 ## 1.2.4 — Move or hide the Aurora button
 - **Move it**: drag the floating Aurora button to any corner of the page. Aurora remembers the spot, and the panel opens up or down so it never goes off screen. Double-click the button to put it back.
 - **Hide it**: a small × next to the button hides it. Turn it back on with the checkbox "Show the Aurora button on pages" in the toolbar popup. If a task pauses and needs you, the button still appears so you do not miss it.
