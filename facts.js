@@ -40,5 +40,7 @@ globalThis.AuroraFacts={
  },
  plain:t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim(),
  // Does the comment use one of the words? "price" also finds "prices"; accents and capitals do not matter.
- says(text,words){const t=' '+this.plain(text).replace(/[^\p{L}\p{N}]+/gu,' ')+' ';return words.some(w=>{const x=this.plain(w).replace(/[^\p{L}\p{N}]+/gu,' ').trim();return !!x&&t.includes(' '+x);});}
+ // The day on this computer's clock, as 2026-12-27.
+ day(t){const d=new Date(t),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());},
+ says(text,words){const t=' '+this.plain(text).replace(/[^\p{L}\p{N}]+/gu,' ')+' ';return words.some(w=>{const x=this.plain(w).replace(/[^\p{L}\p{N}]+/gu,' ').trim();return !!x&&(x.length<4?['']:['','s','es','n']).some(end=>t.includes(' '+x+end+' '));});}
 };

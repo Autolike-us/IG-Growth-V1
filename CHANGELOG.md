@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1 — Says why
+- When posts of a profile are skipped, the line says how many and why, for example “skipped: 1 older than 7 days”.
+- A list of people says how many were left out because they are on your never touch list.
+- Comment words match whole words and their plural: “the” no longer finds “then”, “price” still finds “prices”.
+- Dates follow your computer's clock.
+
 ## 1.4.0 — Choose better, answer more
 - **Never touch**: a list of friends, customers and competitors that every task skips. It is read again before every step and when you approve a preview. A post whose owner cannot be read is skipped while the list is in use.
 - **Unfollow helper**: reads your followers and following lists and shows who does not follow you back. You tick the names; they go through the normal preview and approval. If Instagram does not show a whole list, no names are shown.

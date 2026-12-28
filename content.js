@@ -178,7 +178,7 @@
   T('walk','@'+name,'tiles',gridTiles().length,'max',max);await progress(id,0,'@'+name+': opening the first post…');
   tile.scrollIntoView({block:'center',behavior:'instant'});await think(700,1500);await active(id);tile.click();
   if(!await until(()=>S.postURL(location.href)&&postRoot(),id,15000))throw Error('The first post did not open. Check the task tab and resume.');
-  let acted=0,lastSkip='',skippedLiked=0,passed=0;const about=[],items=[];const visited=new Set();
+  let acted=0,lastSkip='',passed=0;const why={};const about=[],items=[];const visited=new Set();
   try{
    for(let i=0;i<c.perUser*4+6&&acted<max;i++){
     await active(id);
@@ -187,7 +187,7 @@
     const root=postRoot();if(!root)throw Error('Lost the open post. Check the task tab and resume.');
     T('walk post',key);await progress(id,acted,'@'+name+': post '+(visited.size)+' — '+(c.dry?'checking':c.action==='comment'?'commenting':'liking')+'…',0,visited.size,max);
     const r=await postAction(c,id,root,actor);
-    if(r.performed||r.preview){acted++;if(r.items)items.push(...r.items);if(r.about)about.push(r.about.replace(/^@\S+’s post,? /,''));}else{passed++;lastSkip=String(r.message||'').replace(/^Skipped:\s*/,'');if(/already liked/i.test(lastSkip))skippedLiked++;}
+    if(r.performed||r.preview){acted++;if(r.items)items.push(...r.items);if(r.about)about.push(r.about.replace(/^@\S+’s post,? /,''));}else{passed++;lastSkip=String(r.message||'').replace(/^Skipped:\s*/,'');{const w=/already liked/i.test(lastSkip)?'already liked':/^older than/i.test(lastSkip)?'older than '+c.maxAge+' day'+(c.maxAge===1?'':'s'):/date of this post/i.test(lastSkip)?'with a date that could not be read':/never touch list/i.test(lastSkip)?'on your never touch list':lastSkip.replace(/\.$/,'').slice(0,80)||'other';why[w]=(why[w]||0)+1;}}
     await progress(id,acted,'@'+name+': post '+visited.size+' '+(r.performed?'done ✓':r.preview?'checked':'skipped ('+lastSkip+')')+' · '+acted+'/'+max+' on this profile'+'',0,visited.size,max);
     if(acted>=max)break;
     // pace only after a real action; skipped posts move on quickly
@@ -213,7 +213,7 @@
    }
   }finally{try{await closePost(profileKey);}catch{}}
   if(!acted)return {skipped:passed,message:`Skipped @${name}: ${lastSkip||'nothing eligible'}.`};
-  const extra=skippedLiked?` (${skippedLiked} already liked skipped)`:'';
+  const extra=passed?` (skipped: ${Object.entries(why).map(([w,n])=>n+' '+w).join(', ')})`:'';
   return c.dry?{preview:true,count:acted,skipped:passed,items,message:`Preview: would ${c.action==='comment'?'comment on':'like'} ${acted} post${acted===1?'':'s'} on @${name}${extra}${about.length?': '+about.join(', '):''}. ${c.action==='comment'?(c.commentMany?'Comments are picked at random. ':'Comment: “'+c.comment+'”. '):''}Nothing changed.`}:{performed:true,count:acted,skipped:passed,message:`${verb[0].toUpperCase()+verb.slice(1)} ${acted} post${acted===1?'':'s'} on @${name}${extra}.`};
  }
  // Who wrote what under the open post, with the link to that comment.

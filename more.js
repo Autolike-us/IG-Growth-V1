@@ -54,7 +54,7 @@ function progress(kind,go){const p=el('p','hint'),stop=button('','Stop');stop.hi
   const v=r=>sort.value==='both'?both(r):r[sort.value];rows=[...report.rows].sort((a,b)=>(v(b)??-1)-(v(a)??-1));const seen=report.rows.map(r=>r.likes).filter(x=>x!=null).sort((a,b)=>a-b),mid=seen.length?seen[Math.floor(seen.length/2)]:null;
   out.replaceChildren(el('p','hint','@'+report.me+' · read '+new Date(report.time).toLocaleString()+(mid!=null?' · a normal post of yours gets about '+n(mid)+' likes':'')),table(['#','Post','Date','Likes','Comments'],rows.map((r,i)=>[i+1,link(r.url,r.text||'Open post'),day(r.time),n(r.likes),n(r.comments)]),[3,4]));
  };
- sort.onchange=paint;save.onclick=()=>csv('aurora-instagram-posts.csv',['date','post','link','likes','comments'],rows.map(r=>[r.time?new Date(r.time).toISOString().slice(0,10):'',r.text,r.url,r.likes??'',r.comments??'']));
+ sort.onchange=paint;save.onclick=()=>csv('aurora-instagram-posts.csv',['date','post','link','likes','comments'],rows.map(r=>[r.time?AuroraFacts.day(r.time):'',r.text,r.url,r.likes??'',r.comments??'']));
  chrome.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.report)paint();});paint();
 }
 

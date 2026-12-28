@@ -1,9 +1,9 @@
-# Aurora Instagram Studio 1.4.0
+# Aurora Instagram Studio 1.4.1
 
 ## Update
 1. Stop the old Aurora task.
 2. Extract this ZIP. Copy ALL files from aurora-ig into your original unpacked extension folder, replacing existing files. This preserves history/settings.
-3. Open chrome://extensions, click Reload, verify version 1.4.0.
+3. Open chrome://extensions, click Reload, verify version 1.4.1.
 4. Refresh Instagram tabs. Stop any old-version task and create a new one.
 5. Floating Aurora button > Open full studio > choose Action and Find targets from.
 6. Begin with Preview only and an action limit of 1. Preview never likes, follows, unfollows, or types/posts comments.

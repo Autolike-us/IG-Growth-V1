@@ -1,4 +1,4 @@
-You are testing my Chrome extension, Aurora Instagram Studio 1.4.0 TEST, on my real Instagram account. This build is preview only. Set Instagram to English first, with its own language menu.
+You are testing my Chrome extension, Aurora Instagram Studio 1.4.1 TEST, on my real Instagram account. This build is preview only. Set Instagram to English first, with its own language menu.
 
 RULES
 - Never like, unlike, follow, unfollow, comment, message, save or share, and never press Instagram's own buttons for these.
@@ -17,7 +17,7 @@ In checks 6, 7 and 8 the box says REPLY HELPER, MY POSTS or UNFOLLOW HELPER abov
 After each check, put back what it changed: empty the words, never touch and days boxes, set numbers to 0 and untick the three "Skip accounts" boxes.
 
 CHECKS (only these 8)
-1. Panel: does it show version 1.4.0? If not, stop and tell me.
+1. Panel: does it show version 1.4.1? If not, stop and tell me.
 2. Commenters with words: open instagram.com/nasa, open a recent post that is not pinned and has many comments, and copy its address. Then: Action "Follow accounts", From "A post’s commenters", Target that address, "Only commenters who used these words": the, nasa, wow. Look at up to 10, limit 3. Start. Expect lines like: follow @name, who wrote “…”. Does each comment have one of the words (or a longer word that starts with it), did that person write it, and is the text clean (no "2d", "Reply" or number of likes in it)?
 3. Never touch: do check 2 again, with one of the names it found in "Never touch these accounts". Expect that this name is gone.
 4. Account filters: Action "Follow accounts", From "Profiles / custom user list", Target: nasa and one small public account that I do not follow. Tick the three "Skip" boxes and set "more followers than" to 1000000. Limit 2. Start. Expect @nasa skipped, and the other account previewed or skipped with a reason. Is each reason true on the profile page?

@@ -101,11 +101,11 @@ async function tick(){
   if(r?.error){await dlog('error','Step failed: '+r.error,ctx(r));throw Error(r.error);}if(!r)throw Error('Instagram returned no result.');
   job.retries=0;
   if(r.wait){job.message=r.wait;job.nextAt=Date.now()+3000;await save(job);await schedule(job);return;}
-  try{await chrome.storage.local.remove('walk');}catch{}job.queue.shift();const more=AuroraEngine.expand(job,step,r);job.queue.unshift(...more);
+  try{await chrome.storage.local.remove('walk');}catch{}job.queue.shift();const left=step.kind==='users'?new Set((r.users||[]).filter(x=>(job.config.never||[]).includes(String(x).replace(/^@/,'').toLowerCase()))).size:0,more=AuroraEngine.expand(job,step,r);job.queue.unshift(...more);
   // Targets finished so far (for "Target 2 of 5"); a discovery step is replaced by the targets it found.
   if(['walk','account','engage'].includes(step.kind))closeStep(job,step,r);else job.total=Math.max((job.finished?.length||0),(job.total||0)-1+more.length);
   let gap=quick();
-  if(['users','posts','author'].includes(step.kind))job.message=`Discovered ${more.length} ${step.kind==='posts'?'posts':'profiles'}. ${r.note||''}`;
+  if(['users','posts','author'].includes(step.kind))job.message=`Discovered ${more.length} ${step.kind==='posts'?'posts':'profiles'}. ${r.note||''}${left?` ${left} on your never touch list.`:''}`;
   else{if(r.performed||r.preview){const n=step.kind==='walk'?Math.max(1,r.count||1):1;gap=pause(job);job.done=(job.done||0)+n;if(r.performed){job.counts[step.act||job.config.action]+=n;for(let i=0;i<n;i++)await bumpDaily();await AuroraGuard.mark();}else{job.previewed+=n;AuroraGuard.collect(job,r);}job.skipped=(job.skipped||0)+(r.skipped||0);}else job.skipped+=Math.max(1,r.skipped||0);job.liked=job.counts.like;job.message=r.message;}
   await log(job.message,step.url);await dlog('info','→ '+job.message,/^Skipped/.test(job.message||'')?ctx(r):undefined);
   if(!job.queue.length||(job.done||0)>=job.config.limit){await finish(job);return;}
