@@ -1,4 +1,4 @@
-# Aurora Instagram Studio 1.4.1
+# Aurora Instagram Studio 1.4.2
 
 ## Update
 1. Stop the old Aurora task.

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.4.2 — License check
+- When the server refuses a key, the studio shows the reason and stops. Before, it asked again and again until the server answered “Too many attempts”.
+
 ## 1.4.1 — Says why
 - When posts of a profile are skipped, the line says how many and why, for example “skipped: 1 older than 7 days”.
 - A list of people says how many were left out because they are on your never touch list.
