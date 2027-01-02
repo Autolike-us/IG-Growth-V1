@@ -1,6 +1,6 @@
 # Upload steps: Aurora Studio for Instagram
 
-1. In the dashboard press **+ New item** and choose `1-UPLOAD-THIS/aurora-studio-for-instagram-1.4.2.zip`. Do not unzip it.
+1. In the dashboard press **+ New item** and choose `1-UPLOAD-THIS/aurora-studio-for-instagram-1.5.0.zip`. Do not unzip it.
 2. On **Store listing**, upload the pictures from `2-PICTURES`: icon-128, the five screenshots, promo-small and promo-marquee. Press Save draft.
 3. Open the Claude panel in Chrome on that page and paste everything from `ONE-PROMPT.txt`. It fills in the texts.
 4. **Promo video:** upload `4-VIDEO/aurora-instagram-promo.mp4` to YouTube. `YOUTUBE-PROMPT.txt` fills in the details. Put the link in the promo video box on Store listing.

@@ -23,8 +23,9 @@ const POST='<!doctype html><html lang="en"><body><div><a href="/me.test/"><img a
   const s=await start(true);check('a preview starts '+(s.error||''),s.ok);let j=await end();check('the preview finishes with the post in the list and no click',j.status==='completed'&&j.items?.length===1&&likes===0);
   const l=await start(false);check('a live like starts '+(l.error||''),l.ok);j=await end();check('the live task presses Like once',j.status==='completed'&&likes===1);
   // Without the tabs permission Chrome hides the address of a tab that left Instagram: the task must go back, not break.
-  await start(true);await other.goto('about:blank');for(let i=0;i<20&&!/instagram/.test(other.url());i++)await d.waitForTimeout(500);j=await job();console.log('   left Instagram:',j.status,'|',j.message);
-  check('a tab that left Instagram is taken back there',/^https:\/\/www\.instagram\.com\/p\/AAA/.test(other.url())&&!/undefined|Cannot read/.test(j.message));
+  const opened=c.waitForEvent('page');await start(true);const win=await opened;await other.goto('about:blank');await win.goto('about:blank');for(let i=0;i<20&&!/instagram/.test(win.url());i++)await d.waitForTimeout(500);j=await job();console.log('   left Instagram:',j.status,'|',j.message);
+  check('your own tab stays where you took it',other.url()==='about:blank');
+  check('the Aurora window that left Instagram is taken back there',/^https:\/\/www\.instagram\.com\/p\/AAA/.test(win.url())&&!/undefined|Cannot read/.test(j.message));
   check('no page errors',!errs.length);
  }finally{await c.close();fs.rmSync(tmp,{recursive:true,force:true});}
  console.log(`\n${passed} store-build checks passed`);

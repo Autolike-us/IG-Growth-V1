@@ -3,15 +3,23 @@
  const D=AuroraDOM,S=AuroraSelectors,W=AuroraWords,F=AuroraFacts;let locked=false;
  // Short trace of what this step saw; sent back with the result so the background can log it (never includes cookies or tokens).
  let trace=[];const T=(...a)=>{trace.push(a.join(' ').slice(0,160));if(trace.length>40)trace.shift();};
- const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ // While the page is covered Chrome slows its clock down to one tick a minute, so the background script keeps the time instead.
+ const tell=m=>{try{return Promise.resolve(chrome.runtime.sendMessage(m)).catch(()=>null);}catch{return Promise.resolve(null);}};
+ const wait=ms=>new Promise(r=>{setTimeout(r,ms);if(document.hidden)tell({action:'nap',ms:Math.round(ms)}).then(x=>{if(x?.ok)r();});});
+ // Lists only load further while the page can be seen. Waits until it can; returns true when it had to wait.
+ async function waitSeen(check){
+  if(!document.hidden)return false;T('page is covered: waiting');
+  for(let lost=0;document.hidden;){const r=await tell({action:'covered'});if(r?.stop)throw Error('Stopped.');lost=r?0:lost+1;if(lost>5)throw Error('Aurora was updated. Refresh Instagram and try again.');if(check)await check();await wait(1500);}
+  await tell({action:'uncovered'});await wait(1200);return true;
+ }
  // ---- Challenges (captcha, verification, "try again later") ---------------------------------------------
  const WARN=/Try Again Later|We restrict certain activity|Action Blocked|Vuelve a intentarlo más tarde|Inténtalo de nuevo más tarde|Restringimos (?:cierta|determinada) actividad|Acción bloqueada/i;
  const VERIFY=/Confirm it.s you|Help us confirm|challenge required|Suspicious Login Attempt|Confirma que eres tú|Ayúdanos a confirmar|Intento de inicio de sesión sospechoso/i;
  const CAPTCHA_TEXT=/Drag the slider|fit the puzzle|Select \d objects?|same shape|Slide to complete|I.m not a robot|No soy un robot|Desliza para completar/i;
  const CAPTCHA_SEL='[class*="captcha" i],[id*="captcha" i],[class*="recaptcha" i],iframe[src*="captcha" i],iframe[src*="recaptcha" i]';
  const MSG={
-  captcha:'Instagram is showing a captcha. Aurora stopped the task. Solve it yourself in the Instagram tab.',
-  verify:'Instagram is asking you to verify it is you. Aurora stopped the task. Complete the check yourself in the Instagram tab.',
+  captcha:'Instagram is showing a captcha. Aurora stopped the task. Solve it yourself in the Aurora window.',
+  verify:'Instagram is asking you to verify it is you. Aurora stopped the task. Complete the check yourself in the Aurora window.',
   warning:'Instagram restricted this action ("try again later"). Aurora stopped the task. Wait at least a day before you go on.'
  };
  const cls=z=>typeof z.className==='string'?z.className:'';
@@ -52,12 +60,15 @@
  }
  async function active(id){blocked();const {job}=await chrome.storage.local.get('job');if(job?.id!==id||job.status!=='running')throw Error('Task stopped or paused.');}
  async function until(fn,id,ms=12000){for(let t=0;t<ms;t+=300){await active(id);const x=fn();if(x)return x;await wait(300);}return null;}
+ // Like until(), but a page that stayed empty while it was covered gets a second look once it can be seen.
+ async function untilSeen(fn,id,ms){let hid=document.hidden;const x=await until(fn,id,ms);hid=hid||document.hidden;if(x||!hid)return x;await waitSeen(()=>active(id));return until(fn,id,ms);}
  async function collect(from,read,limit,id,feed){
   const found=new Set();let stale=0;
   for(let i=0;i<(feed?40:20)&&found.size<limit&&stale<(feed?6:3);i++){
    const root=typeof from==='function'?from():from;if(!root)break;
    await active(id);const before=found.size;read().forEach(x=>found.add(x));stale=found.size===before?stale+1:0;
    if(found.size>=limit)break;
+   if(await waitSeen(()=>active(id)))stale=0;
    if(feed){const a=[...root.querySelectorAll('article')];const last=a[a.length-1];if(last)last.scrollIntoView({block:'end'});window.scrollBy(0,Math.max(700,innerHeight));await wait(1200);continue;}
    const scroller=D.scrollContainer(root);
    if(scroller)scroller.scrollTop+=Math.max(300,scroller.clientHeight*0.8);
@@ -78,21 +89,21 @@
   if(receipts[key])return {message:`Skipped: this action was already ${receipts[key].status}. Check Instagram before creating another task.`};
   await think(900,2600);
   await active(id);await receipt(key,'attempted');await active(id);await click();T('click sent');
-  const ok=await until(confirm,id,9000);T('confirmed',!!ok);
+  const ok=await untilSeen(confirm,id,9000);T('confirmed',!!ok);
   await record(key,rec,ok?'done':'sent, not confirmed');
   if(!ok)throw Error('Action was sent but could not be confirmed. It will not be automatically repeated. Check Instagram.');
   await receipt(key,'confirmed');return {performed:true,message};
  }
 // Like or comment on the post shown in `root` (an article, a post page or the open post popup).
  async function postAction(c,id,root,actor){
-  const author=await until(()=>D.author(root),id);T('author found',!!author);
+  const author=await untilSeen(()=>D.author(root),id);T('author found',!!author);
   if(actor&&author&&author===actor)return {message:'Skipped: this is your own post.'};
   if(author){const why=out(c,author);if(why)return {message:`Skipped: @${author} is ${why}.`};}
   else if(c.never?.length||c.exclude.length)return {message:'Skipped: could not see who owns this post, so it may be somebody you want left alone.'};
   if(c.videos&&(root.querySelector('video')||location.pathname.includes('/reel/')))return {message:'Skipped: video filter.'};
   if(c.maxAge){const shown=await until(()=>postDate(root),id,3000),time=shown?Date.parse(shown.dateTime):F.time(S.postURL(location.href));if(!time)return {message:'Skipped: the date of this post could not be read.'};if(Date.now()-time>c.maxAge*86400000)return {message:'Skipped: older than your age filter.'};}
   if(c.action==='like'){
-   const bar=await until(()=>D.bar(root),id);T('action bar',!!bar);
+   const bar=await untilSeen(()=>D.bar(root),id);T('action bar',!!bar);
    if(!bar)T('Heart not recognised. Icons here:',[...new Set([...root.querySelectorAll('svg[aria-label]')].map(e=>e.getAttribute('aria-label').slice(0,30)))].slice(0,20).join(' | '));
    if(!bar&&author&&root.querySelector(W.svg('Share','Save')))return {message:'Skipped: this post shows no Like button that Aurora can be sure of.'};
    if(!bar)throw Error('Cannot identify post action bar. Comment likes were not clicked.');
@@ -171,20 +182,20 @@
   {const why=out(c,name);if(why)return {message:`Skipped: @${name} is ${why}.`};if(actor===name)return {message:'Skipped: your own profile.'};const no=await unwanted(c,name,id);if(no)return {message:`Skipped @${name}: ${no}.`};}
   const profileKey=S.pageKey(location.href);
   if(postRoot())await closePost(profileKey);
-  const tile=await until(()=>gridTiles()[0]||(emptyWhy()?'none':null),id,15000);
+  const tile=await untilSeen(()=>gridTiles()[0]||(emptyWhy()?'none':null),id,15000);
   if(!tile||tile==='none')return {message:`Skipped @${name}: ${emptyWhy()||'no posts were found'}.`};
   const verb=c.action==='comment'?'commented on':'liked';
   const max=Math.max(1,Math.min(c.perUser,Math.max(1,(c.limit||1)-(s.done||0)),s.room==null?Infinity:Math.max(1,s.room)));
   T('walk','@'+name,'tiles',gridTiles().length,'max',max);await progress(id,0,'@'+name+': opening the first post…');
   tile.scrollIntoView({block:'center',behavior:'instant'});await think(700,1500);await active(id);tile.click();
-  if(!await until(()=>S.postURL(location.href)&&postRoot(),id,15000))throw Error('The first post did not open. Check the task tab and resume.');
+  if(!await untilSeen(()=>S.postURL(location.href)&&postRoot(),id,15000))throw Error('The first post did not open. Check the Aurora window and resume.');
   let acted=0,lastSkip='',passed=0;const why={};const about=[],items=[];const visited=new Set();
   try{
    for(let i=0;i<c.perUser*4+6&&acted<max;i++){
     await active(id);
     const key=S.pageKey(location.href);if(visited.has(key))break;visited.add(key);
     await until(()=>{const r=postRoot();return r&&D.bar(r);},id,10000);
-    const root=postRoot();if(!root)throw Error('Lost the open post. Check the task tab and resume.');
+    const root=postRoot();if(!root)throw Error('Lost the open post. Check the Aurora window and resume.');
     T('walk post',key);await progress(id,acted,'@'+name+': post '+(visited.size)+' — '+(c.dry?'checking':c.action==='comment'?'commenting':'liking')+'…',0,visited.size,max);
     const r=await postAction(c,id,root,actor);
     if(r.performed||r.preview){acted++;if(r.items)items.push(...r.items);if(r.about)about.push(r.about.replace(/^@\S+’s post,? /,''));}else{passed++;lastSkip=String(r.message||'').replace(/^Skipped:\s*/,'');{const w=/already liked/i.test(lastSkip)?'already liked':/^older than/i.test(lastSkip)?'older than '+c.maxAge+' day'+(c.maxAge===1?'':'s'):/date of this post/i.test(lastSkip)?'with a date that could not be read':/never touch list/i.test(lastSkip)?'on your never touch list':lastSkip.replace(/\.$/,'').slice(0,80)||'other';why[w]=(why[w]||0)+1;}}
@@ -195,7 +206,7 @@
     const next=nextBtn();
     if(next){
      await active(id);await think(700,1800);next.click();
-     if(!await until(()=>S.pageKey(location.href)!==key,id,8000)){T('Next did not advance');break;}
+     if(!await untilSeen(()=>S.pageKey(location.href)!==key,id,8000)){T('Next did not advance');break;}
      await think(700,1500);continue;
     }
     // No Next arrow (Instagram sometimes opens posts as plain pages): go back to the grid and open the next unvisited tile.
@@ -204,11 +215,11 @@
     let nextTile=null;
     for(let tries=0;tries<6&&!nextTile;tries++){
      nextTile=gridTiles().find(a=>!visited.has(S.pageKey(a.href)))||null;
-     if(!nextTile){const tl=gridTiles();if(tl.length)tl[tl.length-1].scrollIntoView({block:'center',behavior:'instant'});window.scrollBy(0,innerHeight*0.8);await wait(1200);}
+     if(!nextTile){await waitSeen(()=>active(id));const tl=gridTiles();if(tl.length)tl[tl.length-1].scrollIntoView({block:'center',behavior:'instant'});window.scrollBy(0,innerHeight*0.8);await wait(1200);}
     }
     if(!nextTile){T('no more posts on the grid');break;}
     nextTile.scrollIntoView({block:'center',behavior:'instant'});await think(700,1500);await active(id);nextTile.click();
-    if(!await until(()=>S.postURL(location.href)&&postRoot(),id,15000)){T('next post did not open');break;}
+    if(!await untilSeen(()=>S.postURL(location.href)&&postRoot(),id,15000)){T('next post did not open');break;}
     await think(700,1500);
    }
   }finally{try{await closePost(profileKey);}catch{}}
@@ -220,15 +231,15 @@
  const commentsOf=root=>D.commentRows(root).map(row=>({user:D.names(row)[0],text:D.commentText(row),url:row.querySelector('a[href*="/c/"]')?.href||''})).filter(x=>x.user);
  async function step(s,c,id){
   await active(id);
-  if(!await until(()=>D.scope(),id,15000))throw Error('Instagram did not render this page. Check access and resume.');
+  if(!await untilSeen(()=>D.scope(),id,15000))throw Error('Instagram did not render this page. Check access and resume.');
   // On the home feed D.scope() is just the first <article>; read the whole feed column instead.
   const root=s.kind==='posts'&&c.mode==='feed'?(document.querySelector('main')||document.body):D.scope();T('step',s.kind,c.action||'','container',root.tagName.toLowerCase()+(root.id?'#'+root.id:''));
   if(s.kind==='posts'){
    const ads=new Set(),wanted=a=>{if(c.mode!=='feed')return true;const art=a.closest('article');if(!D.isAd(art))return true;return false;};
    const read=()=>{if(c.mode==='feed')for(const art of root.querySelectorAll('article'))if(D.isAd(art))ads.add((D.author(art)||'')+art.innerText.replace(/\s+/g,' ').slice(0,60));const seen=new Set();return [...root.querySelectorAll('a[href]')].filter(wanted).map(a=>S.postURL(a.href)).filter(u=>{if(!u)return false;const k=u.split('/')[4];if(seen.has(k))return false;seen.add(k);return true;});};
    const empty=()=>s.username?emptyWhy():null;
-   const ready=await until(()=>read().length||empty(),id,15000);
-   if(!ready){if(BROKEN.test(document.body.innerText||''))throw Error('Instagram showed “Something went wrong” for this page (this comes from Instagram, not from Aurora). Open the same page by hand to see if it loads, or choose a profile, a place or your home feed instead.');throw Error('No posts appeared. Use a specific place feed or accessible hashtag/profile; check the task tab.');}
+   const ready=await untilSeen(()=>read().length||empty(),id,15000);
+   if(!ready){if(BROKEN.test(document.body.innerText||''))throw Error('Instagram showed “Something went wrong” for this page (this comes from Instagram, not from Aurora). Open the same page by hand to see if it loads, or choose a profile, a place or your home feed instead.');throw Error('No posts appeared. Use a specific place feed or accessible hashtag/profile; check the Aurora window.');}
    if(!read().length)T('empty profile:',ready);
    if(!read().length)return {posts:[],note:`Skipped @${s.username}: ${ready}.`};
    T('post links',read().length);
@@ -237,7 +248,7 @@
   }
   if(s.kind==='users'){
    if(s.source==='commenters'){
-    if(!await until(()=>D.commenters(root).length,id))throw Error('No rendered comment authors found. Open/load comments on the task post and resume.');
+    if(!await untilSeen(()=>D.commenters(root).length,id))throw Error('No rendered comment authors found. Open/load comments in the Aurora window and resume.');
     // Not the owner of the post, and not yourself: you want their audience.
     const owner=D.author(root),me=D.actor(),said=new Map();
     const read=()=>{for(const x of commentsOf(root))if(x.user!==owner&&x.user!==me){const l=said.get(x.user)||[];if(!l.includes(x.text))l.push(x.text);said.set(x.user,l);}return [...said.keys()];};
@@ -245,10 +256,10 @@
     return {users,said:Object.fromEntries(users.map(n=>[n,(c.words?.length?pick(n):said.get(n)[0]).slice(0,140)])),note:c.words?.length?`Read the comments of ${all.length} people; ${users.length} used your words.`:'Comment authors only; hidden comments are not accessible.'};
    }
    let dialog=D.listDialog(s.source);
-   if(!dialog){const button=await until(()=>s.source==='likers'?D.likerControl(root):S.listControl(root,s.source),id);if(!button)throw Error(`Could not find the ${s.source} control. Open that list on the task tab and resume.`);button.click();dialog=await until(()=>D.listDialog(s.source,true),id);}
+   if(!dialog){const button=await until(()=>s.source==='likers'?D.likerControl(root):S.listControl(root,s.source),id);if(!button)throw Error(`Could not find the ${s.source} control. Open that list in the Aurora window and resume.`);button.click();dialog=await untilSeen(()=>D.listDialog(s.source,true),id);}
    if(!dialog)throw Error(`The ${s.source} dialog did not open. Open it manually and resume.`);
    const list=()=>D.listDialog(s.source,true)||dialog;T('list',document.querySelectorAll('[role="dialog"]').length+' windows',D.listNames(list()).length+' accounts',D.controls(list()).length+' buttons');
-   if(!await until(()=>D.listNames(list()).length,id))throw Error('The list is empty or Instagram did not expose accounts.');
+   if(!await untilSeen(()=>D.listNames(list()).length,id))throw Error('The list is empty or Instagram did not expose accounts.');
    return {users:await collect(list,()=>D.listNames(list()),c.scanLimit,id),note:'Collected available accounts within your scan limit.'};
   }
   if(s.kind==='author'){const author=await until(()=>D.author(root),id);if(!author)throw Error('Cannot identify this post author.');return {users:[author]};}
@@ -257,7 +268,7 @@
    const name=S.profileName(location.href)?.toLowerCase();if(name!==s.username)throw Error('Profile changed; refusing to act on a different account.');
    {const why=out(c,name);if(why)return {message:`Skipped: @${name} is ${why}.`};if(actor===name)return {message:'Skipped: your own profile.'};}
    const header=root.querySelector('header')||root;
-   await until(()=>D.button(header,'Follow')||D.button(header,'Follow back')||D.button(header,'Following')||D.button(header,'Requested')||D.button(header,'Edit profile'),id);
+   await untilSeen(()=>D.button(header,'Follow')||D.button(header,'Follow back')||D.button(header,'Following')||D.button(header,'Requested')||D.button(header,'Edit profile'),id);
    if(D.button(header,'Edit profile'))return {message:'Skipped: your own profile.'};
    if(c.action==='follow'){
     if(D.button(header,'Following')||D.button(header,'Requested'))return {message:'Skipped: already following or requested.'};
@@ -306,6 +317,7 @@
  // "Check Instagram": looks at the open page and says which parts Aurora can read. It never clicks anything.
  async function health(page){
   const rows=[],add=(name,ok,detail)=>rows.push({name,ok:!!ok,detail:detail||''}),look=async(fn,ms)=>{for(let t=0;t<ms;t+=500){const v=fn();if(v)return v;await wait(500);}return null;};
+  await waitSeen();
   try{blocked(true);}catch(e){add('Instagram page',false,e.message);return{rows};}
   if(page==='home'){
    const lang=(document.documentElement.lang||'').toLowerCase();add('Language',/^(en|es)/.test(lang),/^es/.test(lang)?'Spanish (new: preview first and read the results)':/^en/.test(lang)?'English':'Set Instagram to English');
@@ -327,12 +339,13 @@
  // ===== Reply helper, best posts and unfollow helper: read the person's own pages. Apart from opening a list or the comments, nothing is pressed. =====
  let listSeen=null;
  async function readOwn(m){
-  const look=async(fn,ms)=>{for(let t=0;t<ms;t+=400){blocked();const v=fn();if(v)return v;await wait(400);}return null;};blocked(true);
+  const once=async(fn,ms)=>{for(let t=0;t<ms;t+=400){blocked();const v=fn();if(v)return v;await wait(400);}return null;};
+  const look=async(fn,ms)=>{const hid=document.hidden,v=await once(fn,ms);if(v||!(hid||document.hidden))return v;await waitSeen();return once(fn,ms);};blocked(true);
   if(m.what==='me'){const me=await look(()=>D.actor(),12000);if(!me)throw Error('Cannot identify the signed-in account. Sign in to Instagram and try again.');return{me};}
   if(!await look(()=>S.pageKey(location.href)===S.pageKey(m.url),10000))throw Error('Instagram opened a different page. Try again.');
   if(m.what==='grid'){
    await look(()=>gridTiles().length||emptyWhy(),15000);const got=new Set();let stale=0;
-   for(let i=0;i<20&&got.size<m.max&&stale<3;i++){const before=got.size;for(const a of gridTiles())got.add('https://www.instagram.com/p/'+S.postURL(a.href).split('/')[4]+'/');stale=got.size===before?stale+1:0;if(got.size>=m.max)break;window.scrollBy(0,innerHeight);await wait(900);blocked();}
+   for(let i=0;i<20&&got.size<m.max&&stale<3;i++){const before=got.size;for(const a of gridTiles())got.add('https://www.instagram.com/p/'+S.postURL(a.href).split('/')[4]+'/');stale=got.size===before?stale+1:0;if(got.size>=m.max)break;if(await waitSeen())stale=0;window.scrollBy(0,innerHeight);await wait(900);blocked();}
    return{posts:[...got].map(url=>({url,time:F.time(url)}))};
   }
   if(m.what==='list'){
@@ -341,7 +354,7 @@
    const box=()=>D.listDialog(m.source,true);if(!listSeen||!await look(()=>{const d=box();return d&&D.listed(d,m.source).length;},12000))throw Error(`Your ${m.source} list did not open. Try again.`);
    for(const t0=Date.now();Date.now()-t0<12000&&listSeen.stale<5&&listSeen.names.size<m.max;){
     const d=box();if(!d)throw Error('The list was closed. Try again.');const before=listSeen.names.size;for(const n of D.listed(d,m.source))if(n!==m.me)listSeen.names.add(n);listSeen.stale=listSeen.names.size===before?listSeen.stale+1:0;
-    if(total!=null&&listSeen.names.size>=total)break;const sc=D.scrollContainer(d);if(sc)sc.scrollTop=sc.scrollHeight;else listSeen.stale++;await think(900,1500);blocked();
+    if(total!=null&&listSeen.names.size>=total)break;if(await waitSeen())listSeen.stale=0;const sc=D.scrollContainer(d);if(sc)sc.scrollTop=sc.scrollHeight;else listSeen.stale++;await think(900,1500);blocked();
    }
    const n=listSeen.names.size;return{names:[...listSeen.names],total,end:listSeen.stale>=5||n>=m.max||(total!=null&&n>=total)};
   }
@@ -351,7 +364,7 @@
    if(!m.max||f.comments===0)return{post,list:[]};
    const rows=()=>commentsOf(root),got=new Map(),none=()=>/No comments yet|Aún no hay comentarios|Todavía no hay comentarios/i.test(document.body.innerText||'');
    let open=await look(()=>rows().length||none(),6000);if(!open){const b=D.bar(root)?.querySelector(W.svg('Comment'))?.closest('button,[role="button"]');if(b){b.click();open=await look(()=>rows().length,5000);}}
-   for(let i=0,stale=0;open&&i<6&&got.size<m.max&&stale<2;i++){const b=got.size;for(const x of rows())if(x.user!==m.me&&x.text)got.set(x.user+' '+x.text,x);stale=got.size===b?stale+1:0;const box=D.scrollContainer(root);if(box)box.scrollTop+=Math.max(300,box.clientHeight*.8);await wait(700);blocked();}
+   for(let i=0,stale=0;open&&i<6&&got.size<m.max&&stale<2;i++){const b=got.size;for(const x of rows())if(x.user!==m.me&&x.text)got.set(x.user+' '+x.text,x);stale=got.size===b?stale+1:0;if(got.size<m.max&&await waitSeen())stale=0;const box=D.scrollContainer(root);if(box)box.scrollTop+=Math.max(300,box.clientHeight*.8);await wait(700);blocked();}
    return{post,list:[...got.values()].slice(0,m.max),unread:!open};
   }
   throw Error('Unknown request.');

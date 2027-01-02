@@ -10,7 +10,7 @@ The store build differs from the website build: no `tabs` permission, its own na
 - **Homepage:** https://getaurorastudios.com/products/instagram/  **Support:** https://getaurorastudios.com/support/
 
 ```
-Aurora Studio for Instagram helps you run your own Instagram activity from one place: likes, comments, follows and unfollows. It works in your own signed-in Instagram tab, at the pace you set.
+Aurora Studio for Instagram helps you run your own Instagram activity from one place: likes, comments, follows and unfollows. It works in its own window with the Instagram account you are signed in to, at the pace you set, so you can go on using your other tabs.
 
 PREVIEW FIRST
 • Every task can start as a preview: Aurora looks for the posts or accounts you named and shows you the list. Nothing is sent
@@ -62,7 +62,7 @@ icon-128, screenshot-1 to screenshot-5 (1280x800), promo-small-440x280, promo-ma
 - **unlimitedStorage:** The activity history, follower lists and post reports are kept only on the user's computer and can grow past the default 10 MB. Without it, old history would be lost or saving would fail.
 - **alarms:** Waits between the steps of a task the user started (for example 60 seconds between two likes), also when Chrome puts the service worker to sleep.
 - **notifications:** Tells the user when their task has finished, or has stopped and needs them, for example because Instagram shows a security check. No advertising.
-- **scripting:** Loads the extension's own packaged files into the Instagram tab the user is working in, when that tab was already open before the extension was installed or updated. No outside code is loaded.
+- **scripting:** Loads the extension's own packaged files into the Instagram page Aurora is working in, when its script is not there yet, for example because the extension was updated while that page was open. No outside code is loaded.
 - **Host permissions (instagram.com and getaurorastudios.com):** www.instagram.com: reads the posts, accounts and buttons on the page for the task the user started, and carries out the actions they confirmed. getaurorastudios.com: checks the license key. No other site is accessed.
 
 **Remote code:** No. All code is inside the package. The extension only receives data (the license status) from getaurorastudios.com and never runs it as code.

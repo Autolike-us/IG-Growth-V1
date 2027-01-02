@@ -1,4 +1,4 @@
-# Aurora Instagram Studio 1.4.2
+# Aurora Instagram Studio 1.5.0
 
 ## Update
 1. Stop the old Aurora task.
@@ -51,7 +51,7 @@ One action per task. Post age/video filters apply to post likes/comments. Posts 
 
 ## Warnings, captchas and security checks
 
-If Instagram shows a captcha, asks you to verify it is you, or says "try again later", Aurora **stops** the task, shows you the tab and keeps live tasks off for 24 hours. Preview still works. Solve or read the message yourself. If all is well, press **I checked Instagram, allow live tasks** in the studio.
+If Instagram shows a captcha, asks you to verify it is you, or says "try again later", Aurora **stops** the task, shows you the window and keeps live tasks off for 24 hours. Preview still works. Solve or read the message yourself. If all is well, press **I checked Instagram, allow live tasks** in the studio.
 
 ## Slow start and the daily limit
 
@@ -90,5 +90,5 @@ Live Instagram inspection verified hashtag redirects, location post links, likes
 This ZIP has not yet been tested end to end as an installed extension. Start with a one-target preview, then one live action you intend to perform.
 
 ## Limits
-Use Instagram in English (Spanish is new: preview first and read the results), signed in, with the task tab open. Discovery uses rendered website content with bounded scrolling; it cannot guarantee all posts/accounts or access hidden content. Instagram changes can break selectors. Tasks pause on errors, sign-in/verification requests and detected restrictions. A click already sent may finish after pause/stop.
+Use Instagram in English (Spanish is new: preview first and read the results), signed in. Tasks run in Aurora's own window: it may be covered, but do not close it. Long lists only load while a part of it can be seen. Discovery uses rendered website content with bounded scrolling; it cannot guarantee all posts/accounts or access hidden content. Instagram changes can break selectors. Tasks pause on errors, sign-in/verification requests and detected restrictions. A click already sent may finish after pause/stop.
 All extension data stays in local storage. No passwords/cookies are collected. No subscription/license checks, analytics or external servers. Existing extension permissions are unchanged.

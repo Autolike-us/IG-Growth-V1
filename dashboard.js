@@ -51,11 +51,13 @@ $('task').onsubmit=async e=>{e.preventDefault();if(!canRun()){notice('Live tasks
   notice('Live mode: this will really '+(config.action==='followlike'?'follow and like':config.action)+' (limit '+config.limit+', target: '+(config.mode==='feed'?'your home feed':config.target)+(config.action==='comment'?', comment: '+(config.commentMany?'a different one of your '+String(config.comment).split(/\r?\n/).filter(x=>x.trim()).length+' comments on each post':config.comment):'')+'). Click the button again within 15 seconds to confirm, or tick Preview only to cancel.');
   armed=setTimeout(()=>{disarm();notice('Live confirmation expired. Nothing was started.');},15000);return;
  }
- disarm();$('start').disabled=true;notice('Starting… opening your Instagram task tab.');const ok=await send('start',{config});await render();
- // The task runs in the site tab, so the small popup is no longer needed: close it.
+ disarm();$('start').disabled=true;notice('Starting… Aurora opens its own window. You can go on working in your other windows.');const ok=await send('start',{config});await render();
+ // The task runs in Aurora's own window, so the small popup is no longer needed: close it.
  if(ok&&document.body.classList.contains('popup'))setTimeout(()=>window.close(),700);};
 $('save').onclick=()=>send('save',{config:settings()});
-for(const action of ['pause','resume','stop'])$(action).onclick=()=>send(action);$('bannerResume').onclick=()=>send('resume');$('bannerStop').onclick=()=>send('stop');
+for(const action of ['pause','resume','stop','showWork'])$(action).onclick=()=>send(action);
+{const paint=()=>chrome.storage.local.get('workWin').then(x=>{$('showWork').hidden=!x.workWin;});paint();chrome.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.workWin)paint();});}
+$('bannerResume').onclick=()=>send('resume');$('bannerStop').onclick=()=>send('stop');
 $('theme').onclick=async()=>{document.body.classList.toggle('dark');await chrome.storage.local.set({dark:document.body.classList.contains('dark')});};
 function tab(name){for(const k of ['studio','history','debug']){$(k).hidden=k!==name;$(k+'Tab').classList.toggle('selected',k===name);}if(name==='debug'){renderDebug();ui.debugSeen=Date.now();saveUi();$('debugDot').hidden=true;}}
 $('historyTab').onclick=()=>tab('history');$('studioTab').onclick=()=>tab('studio');$('debugTab').onclick=()=>tab('debug');

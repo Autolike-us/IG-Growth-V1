@@ -31,7 +31,7 @@ function licenseChip(lic,cfg){
   el.hidden=false;el.textContent=text;el.className='chip lic '+cls;
 }
 async function paint(){
-  const {job,daily,config,license,dark}=await chrome.storage.local.get(['job','daily','config','license','dark']);
+  const {job,daily,config,license,dark,workWin}=await chrome.storage.local.get(['job','daily','config','license','dark','workWin']);$('showWork').hidden=!workWin;
   document.body.classList.toggle('dark',!!dark);
   const st=job?.status||'ready',c=CHIP[st]||CHIP.ready;
   const chip=$('chip');chip.textContent=c[0];chip.className='chip '+c[1];
@@ -60,8 +60,9 @@ $('open').onclick=openDashboard;
 chrome.storage.local.get('panelHidden').then(x=>{$('showBtn').checked=!x.panelHidden;});
 $('showBtn').onchange=()=>chrome.storage.local.set({panelHidden:!$('showBtn').checked});
 chrome.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.panelHidden)$('showBtn').checked=!c.panelHidden.newValue;});
+$('showWork').onclick=async()=>{await control('showWork');window.close();};
 $('pause').onclick=()=>control('pause');
 $('stop').onclick=()=>control('stop');
-chrome.storage.onChanged.addListener((ch,area)=>{if(area==='local'&&(ch.job||ch.daily||ch.license||ch.dark||ch.config))paint();});
+chrome.storage.onChanged.addListener((ch,area)=>{if(area==='local'&&(ch.job||ch.daily||ch.license||ch.dark||ch.config||ch.workWin))paint();});
 paint();
 })();

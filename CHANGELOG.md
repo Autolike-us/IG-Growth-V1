@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0 — Works in its own window
+- Aurora opens its own window for every task, so it no longer takes over your Instagram tab or pulls it to the front. Go on working in your other tabs and windows; the window closes when the task is done.
+- It keeps going when its window is covered. Only long lists (followers, hashtags, your feed) need a corner of the window in sight: Aurora shows it once by itself, and after that a notification asks you.
+- If you close the window, the task pauses and **Resume** opens it again. If an action was being sent at that moment, Aurora says that its outcome is unknown instead of repeating it.
+- **Show window** in the studio and in the toolbar popup brings the window to the front.
+- Check Instagram, the unfollow helper, the reply helper and the posts report use the same window.
+
 ## 1.4.2 — License check
 - When the server refuses a key, the studio shows the reason and stops. Before, it asked again and again until the server answered “Too many attempts”.
 
